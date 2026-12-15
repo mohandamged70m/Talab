@@ -1,0 +1,3 @@
+# Every table is tenant-scoped by Business with RLS
+
+All domain tables carry `business_id`, Postgres Row-Level Security restricts every row to Business members, and modules take the Business from the authenticated session — never from client input. We chose tenant-scoped RLS from day one over a simpler single-tenant schema upgraded later because `customers.phone_e164` uniqueness, histories, and totals are all per-Business concepts and customer phone numbers/addresses are personal data under Egypt's PDPL; retrofitting tenancy would mean rewriting the schema, policies, and every query at the exact moment a second Business pays.

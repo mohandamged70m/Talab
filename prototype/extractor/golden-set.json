@@ -1,0 +1,326 @@
+[
+  {
+    "id": "01-full-arabic-text",
+    "kind": "text",
+    "inputText": "مساء الخير، أنا سارة محمد 01012345678 عايزة 2 عباية مقاس L و1 طرحة سوداء، العنوان مدينة نصر شارع مصطفى النحاس عمارة 5 الدور التالت، الدفع كاش عند الاستلام",
+    "rawDraft": {
+      "customer_name": "سارة محمد",
+      "phone": "01012345678",
+      "address": "مدينة نصر شارع مصطفى النحاس عمارة 5 الدور التالت",
+      "items": [
+        { "name": "عباية", "quantity": 2, "variant": "L" },
+        { "name": "طرحة", "quantity": 1, "variant": "سوداء" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": "كاش عند الاستلام",
+      "confidence": { "customer_name": 0.98, "phone": 0.99, "address": 0.9, "items": 0.95, "payment_hint": 0.9 },
+      "missing_fields": ["delivery_notes"]
+    },
+    "expected": {
+      "customer_name": "سارة محمد",
+      "phone_e164": "+201012345678",
+      "address": "مدينة نصر شارع مصطفى النحاس عمارة 5 الدور التالت",
+      "items": [
+        { "name": "عباية", "quantity": 2, "variant": "L" },
+        { "name": "طرحة", "quantity": 1, "variant": "سوداء" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": "كاش عند الاستلام",
+      "missing_fields": ["delivery_notes"]
+    }
+  },
+  {
+    "id": "02-arabizi",
+    "kind": "text",
+    "inputText": "Hi ana Mona please 01098765432, 3 tshirts red size M w 1 jeans blue, address Mohandessin 15 Brazil street",
+    "rawDraft": {
+      "customer_name": "Mona",
+      "phone": "01098765432",
+      "address": "Mohandessin 15 Brazil street",
+      "items": [
+        { "name": "tshirt", "quantity": 3, "variant": "red M" },
+        { "name": "jeans", "quantity": 1, "variant": "blue" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.8, "phone": 0.95, "address": 0.85, "items": 0.9 },
+      "missing_fields": ["delivery_notes", "payment_hint"]
+    },
+    "expected": {
+      "customer_name": "Mona",
+      "phone_e164": "+201098765432",
+      "address": "Mohandessin 15 Brazil street",
+      "items": [
+        { "name": "tshirt", "quantity": 3, "variant": "red M" },
+        { "name": "jeans", "quantity": 1, "variant": "blue" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "missing_fields": ["delivery_notes", "payment_hint"]
+    }
+  },
+  {
+    "id": "03-missing-phone",
+    "kind": "text",
+    "inputText": "أنا كريم، عايز 1 قميص أبيض مقاس XL، التوصيل شبرا شارع أحمد حلمي جنب الصيدلية",
+    "rawDraft": {
+      "customer_name": "كريم",
+      "phone": null,
+      "address": "شبرا شارع أحمد حلمي جنب الصيدلية",
+      "items": [{ "name": "قميص", "quantity": 1, "variant": "أبيض XL" }],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.9, "address": 0.85, "items": 0.95 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "كريم",
+      "phone_e164": null,
+      "address": "شبرا شارع أحمد حلمي جنب الصيدلية",
+      "items": [{ "name": "قميص", "quantity": 1, "variant": "أبيض XL" }],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "missing_fields": ["phone", "delivery_notes", "payment_hint"]
+    }
+  },
+  {
+    "id": "04-missing-address",
+    "kind": "text",
+    "inputText": "معاكي نور 01234567890، عايزة دستة كحك مشكل، والدفع فودافون كاش، كلمني قبل الشحن",
+    "rawDraft": {
+      "customer_name": "نور",
+      "phone": "01234567890",
+      "address": null,
+      "items": [{ "name": "كحك مشكل", "quantity": 1, "variant": null }],
+      "delivery_notes": "كلمني قبل الشحن",
+      "payment_hint": "فودافون كاش",
+      "confidence": { "customer_name": 0.95, "phone": 0.95, "items": 0.8, "payment_hint": 0.9, "delivery_notes": 0.85 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "نور",
+      "phone_e164": "+201234567890",
+      "address": null,
+      "items": [{ "name": "كحك مشكل", "quantity": 1, "variant": null }],
+      "delivery_notes": "كلمني قبل الشحن",
+      "payment_hint": "فودافون كاش",
+      "missing_fields": ["address"]
+    }
+  },
+  {
+    "id": "05-arabic-indic-digits",
+    "kind": "text",
+    "inputText": "أنا هبة ٠١١١٢٣٤٥٦٧٨ عايزة ٣ فساتين سواريه، العنوان التجمع الخامس شارع التسعين مبنى ١٢",
+    "rawDraft": {
+      "customer_name": "هبة",
+      "phone": "٠١١١٢٣٤٥٦٧٨",
+      "address": "التجمع الخامس شارع التسعين مبنى ١٢",
+      "items": [{ "name": "فستان سواريه", "quantity": "٣", "variant": null }],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.95, "phone": 0.9, "address": 0.85, "items": 0.9 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "هبة",
+      "phone_e164": "+201112345678",
+      "address": "التجمع الخامس شارع التسعين مبنى 12",
+      "items": [{ "name": "فستان سواريه", "quantity": 3, "variant": null }],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "missing_fields": ["delivery_notes", "payment_hint"]
+    }
+  },
+  {
+    "id": "06-variants-multiple",
+    "kind": "text",
+    "inputText": "طلب جديد: عمر 01055554444، 2 حذاء رياضي مقاس 42 لون أسود، و2 حذاء مقاس 40 لون أبيض، الدفع عند الاستلام، التوصيل لمدينة نصر حي السفارات",
+    "rawDraft": {
+      "customer_name": "عمر",
+      "phone": "01055554444",
+      "address": "مدينة نصر حي السفارات",
+      "items": [
+        { "name": "حذاء رياضي", "quantity": 2, "variant": "مقاس 42 لون أسود" },
+        { "name": "حذاء", "quantity": 2, "variant": "مقاس 40 لون أبيض" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": "الدفع عند الاستلام",
+      "confidence": { "customer_name": 0.95, "phone": 0.98, "address": 0.8, "items": 0.9, "payment_hint": 0.95 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "عمر",
+      "phone_e164": "+201055554444",
+      "address": "مدينة نصر حي السفارات",
+      "items": [
+        { "name": "حذاء رياضي", "quantity": 2, "variant": "مقاس 42 لون أسود" },
+        { "name": "حذاء", "quantity": 2, "variant": "مقاس 40 لون أبيض" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": "الدفع عند الاستلام",
+      "missing_fields": ["delivery_notes"]
+    }
+  },
+  {
+    "id": "07-plus20-spaced-phone",
+    "kind": "text",
+    "inputText": "Salma +20 100 123 4567 wants 1 bag beige and 2 wallets brown, delivery to Zamalek 8 Nile Corniche, call before arrival please",
+    "rawDraft": {
+      "customer_name": "Salma",
+      "phone": "+20 100 123 4567",
+      "address": "Zamalek 8 Nile Corniche",
+      "items": [
+        { "name": "bag", "quantity": 1, "variant": "beige" },
+        { "name": "wallet", "quantity": 2, "variant": "brown" }
+      ],
+      "delivery_notes": "call before arrival",
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.95, "phone": 0.9, "address": 0.85, "items": 0.9, "delivery_notes": 0.9 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "Salma",
+      "phone_e164": "+201001234567",
+      "address": "Zamalek 8 Nile Corniche",
+      "items": [
+        { "name": "bag", "quantity": 1, "variant": "beige" },
+        { "name": "wallet", "quantity": 2, "variant": "brown" }
+      ],
+      "delivery_notes": "call before arrival",
+      "payment_hint": null,
+      "missing_fields": ["payment_hint"]
+    }
+  },
+  {
+    "id": "08-typos-informal",
+    "kind": "text",
+    "inputText": "ازيكي انا مريم رقمي 01077778888 عايزه بلوزتين اوفر سايز وحده بيج وواحده منت جرين والعنوان المعادي شارع ٩ جنب كارفور",
+    "rawDraft": {
+      "customer_name": "مريم",
+      "phone": "01077778888",
+      "address": "المعادي شارع 9 جنب كارفور",
+      "items": [
+        { "name": "بلوزة اوفر سايز", "quantity": 1, "variant": "بيج" },
+        { "name": "بلوزة اوفر سايز", "quantity": 1, "variant": "منت جرين" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.9, "phone": 0.95, "address": 0.7, "items": 0.65 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "مريم",
+      "phone_e164": "+201077778888",
+      "address": "المعادي شارع 9 جنب كارفور",
+      "items": [
+        { "name": "بلوزة اوفر سايز", "quantity": 1, "variant": "بيج" },
+        { "name": "بلوزة اوفر سايز", "quantity": 1, "variant": "منت جرين" }
+      ],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "missing_fields": ["delivery_notes", "payment_hint"]
+    }
+  },
+  {
+    "id": "09-image-transcript",
+    "kind": "image",
+    "inputText": "[screenshot transcript] أحمد علي 01556667777 — 4 علب حلويات مشكّلة — العنوان مصر الجديدة شارع الحجاز عمارة 3 — الدفع كاش",
+    "rawDraft": {
+      "customer_name": "أحمد علي",
+      "phone": "01556667777",
+      "address": "مصر الجديدة شارع الحجاز عمارة 3",
+      "items": [{ "name": "حلويات مشكّلة", "quantity": 4, "variant": null }],
+      "delivery_notes": null,
+      "payment_hint": "كاش",
+      "confidence": { "customer_name": 0.9, "phone": 0.85, "address": 0.8, "items": 0.9, "payment_hint": 0.9 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "أحمد علي",
+      "phone_e164": "+201556667777",
+      "address": "مصر الجديدة شارع الحجاز عمارة 3",
+      "items": [{ "name": "حلويات مشكّلة", "quantity": 4, "variant": null }],
+      "delivery_notes": null,
+      "payment_hint": "كاش",
+      "missing_fields": ["delivery_notes"]
+    }
+  },
+  {
+    "id": "10-audio-transcript",
+    "kind": "audio",
+    "inputText": "[voice note transcript] أنا دينا رقمي 01099990000 عايزة اتنين كيلو معمول بالتمر وواحد كيلو غريبة، التوصيل للجيزة شارع السودان والاتصال قبل الوصول",
+    "rawDraft": {
+      "customer_name": "دينا",
+      "phone": "01099990000",
+      "address": "الجيزة شارع السودان",
+      "items": [
+        { "name": "معمول بالتمر", "quantity": 2, "variant": "كيلو" },
+        { "name": "غريبة", "quantity": 1, "variant": "كيلو" }
+      ],
+      "delivery_notes": "الاتصال قبل الوصول",
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.9, "phone": 0.95, "address": 0.85, "items": 0.8, "delivery_notes": 0.9 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "دينا",
+      "phone_e164": "+201099990000",
+      "address": "الجيزة شارع السودان",
+      "items": [
+        { "name": "معمول بالتمر", "quantity": 2, "variant": "كيلو" },
+        { "name": "غريبة", "quantity": 1, "variant": "كيلو" }
+      ],
+      "delivery_notes": "الاتصال قبل الوصول",
+      "payment_hint": null,
+      "missing_fields": ["payment_hint"]
+    }
+  },
+  {
+    "id": "11-price-question-no-order",
+    "kind": "text",
+    "inputText": "سلام عليكم، بكام فستان السهرة الأسود؟",
+    "rawDraft": {
+      "customer_name": null,
+      "phone": null,
+      "address": null,
+      "items": [],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "confidence": { "items": 0.4 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": null,
+      "phone_e164": null,
+      "address": null,
+      "items": [],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "missing_fields": ["customer_name", "phone", "address", "items", "delivery_notes", "payment_hint"]
+    }
+  },
+  {
+    "id": "12-name-phone-only",
+    "kind": "text",
+    "inputText": "أنا يوسف 01122334455 عايز أطلب، هبعتلك التفاصيل",
+    "rawDraft": {
+      "customer_name": "يوسف",
+      "phone": "01122334455",
+      "address": null,
+      "items": [],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "confidence": { "customer_name": 0.95, "phone": 0.95 },
+      "missing_fields": []
+    },
+    "expected": {
+      "customer_name": "يوسف",
+      "phone_e164": "+201122334455",
+      "address": null,
+      "items": [],
+      "delivery_notes": null,
+      "payment_hint": null,
+      "missing_fields": ["address", "items", "delivery_notes", "payment_hint"]
+    }
+  }
+]

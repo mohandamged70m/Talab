@@ -1,0 +1,3 @@
+# Share-to-order capture; no WhatsApp Cloud API in MVP
+
+Capture is Owner-initiated — PWA Share Target, paste, screenshot upload, voice-note upload (`wa.me` only for the outbound confirmation) — and WhatsApp Business Cloud API ingestion is deferred to a paid P2 tier feeding the same Ingest module. We chose this over Cloud-API ingestion for MVP because the API costs money per conversation, needs template approval and a registered number, and would consume the pilot budget before the core extraction value is proven; the trade-off is that capture depends on the Owner sharing each chat, which is exactly the two-tap habit the pilot tests.

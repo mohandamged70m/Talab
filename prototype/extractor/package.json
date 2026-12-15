@@ -1,0 +1,9 @@
+{
+  "name": "talab-extractor-prototype",
+  "private": true,
+  "type": "module",
+  "description": "THROWAWAY PROTOTYPE for ticket 02 — not production code. See README.md.",
+  "dependencies": {
+    "zod": "^3.25.0"
+  }
+}
