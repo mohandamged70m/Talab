@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { createServiceClient, isSupabaseConfigured } from "@/lib/supabase";
 import { CreateBusinessInputSchema, createBusinessForOwner } from "@/lib/business";
+import { readJsonCapped } from "@/lib/request-body";
 
 /**
  * POST /api/businesses — create the caller's Business (ticket 01).
@@ -34,7 +35,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const parsed = CreateBusinessInputSchema.safeParse(await req.json().catch(() => null));
+  const rawBody = await readJsonCapped(req, 4 * 1024);
+  if (!rawBody.ok) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  const parsed = CreateBusinessInputSchema.safeParse(rawBody.value);
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_input", issues: parsed.error.issues }, { status: 400 });
   }

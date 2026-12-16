@@ -198,7 +198,43 @@ export default function CaptureForm({
     return `${num} ${units[unit]}`;
   }
 
-  function pick(kind: "image" | "audio", file: File | null) {
+  /** Downscale/compress a large photo before upload so weak mobile data and
+ *  the server/Gemini payload limits are not hit. Falls back to the original
+ *  file if the browser cannot decode/encode it. */
+async function compressImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size <= 800 * 1024) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("decode_failed"));
+      el.src = url;
+    });
+    const maxSide = 1600;
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.82),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const base = file.name.replace(/\.[^.]+$/, "") || "image";
+    return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function pick(kind: "image" | "audio", file: File | null) {
     if (!file) return;
     setError(null);
     if (mediaKindOf(file.type) !== kind) {
@@ -240,8 +276,14 @@ export default function CaptureForm({
     setBusy(true);
     setError(null);
     try {
+      const toUpload = file.type.startsWith("image/") ? await compressImage(file) : file;
+      const invalid = validateMedia(toUpload.type, toUpload.size);
+      if (invalid) {
+        setError(localizedError(invalid, undefined, locale));
+        return;
+      }
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", toUpload);
       const res = await fetch("/api/ingest", { method: "POST", body: form });
       const data = (await res.json()) as IngestResponse;
       if (!res.ok || !data.inboxItemId) {
@@ -366,7 +408,13 @@ export default function CaptureForm({
     let stream: MediaStream | null = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      // Lower bitrate keeps voice notes small on weak mobile data.
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32_000 });
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
       recRef.current = { stream, recorder, chunks: [] };
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) recRef.current.chunks.push(e.data);

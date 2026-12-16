@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionBusiness } from "@/lib/session";
 import { OrderStatusSchema, transitionOrder } from "@/lib/orders";
+import { readJsonCapped } from "@/lib/request-body";
 import { z } from "zod";
 
 const BodySchema = z.object({ to: OrderStatusSchema });
@@ -10,7 +11,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/orders/[id]/tra
   const session = await getSessionBusiness();
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
-  const parsed = BodySchema.safeParse(await req.json().catch(() => null));
+  const body = await readJsonCapped(req, 4 * 1024);
+  if (!body.ok) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  const parsed = BodySchema.safeParse(body.value);
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_input", issues: parsed.error.issues }, { status: 400 });
   }

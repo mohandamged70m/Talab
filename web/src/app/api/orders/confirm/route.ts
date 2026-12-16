@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSessionBusiness } from "@/lib/session";
 import { ConfirmOrderInputSchema, confirmDraft } from "@/lib/orders";
+import { readJsonCapped } from "@/lib/request-body";
+
+const MAX_CONFIRM_BYTES = 128 * 1024;
 
 /** POST /api/orders/confirm — Owner-confirmed Draft -> Order (ticket 03). */
 export async function POST(req: Request) {
   const session = await getSessionBusiness();
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
-  const parsed = ConfirmOrderInputSchema.safeParse(await req.json().catch(() => null));
+  const body = await readJsonCapped(req, MAX_CONFIRM_BYTES);
+  if (!body.ok) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  const parsed = ConfirmOrderInputSchema.safeParse(body.value);
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_input", issues: parsed.error.issues }, { status: 400 });
   }

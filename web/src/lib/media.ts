@@ -24,6 +24,7 @@ export type MediaKind = "image" | "audio";
 /** Returns an error code, or null when the upload is acceptable. */
 export function validateMedia(mimeType: string, sizeBytes: number): string | null {
   const mime = (mimeType || "").toLowerCase().split(";")[0].trim();
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return "file_missing";
   if (IMAGE_MIMES.has(mime)) {
     return sizeBytes > MAX_IMAGE_BYTES ? "image_too_large" : null;
   }
@@ -31,6 +32,45 @@ export function validateMedia(mimeType: string, sizeBytes: number): string | nul
     return sizeBytes > MAX_AUDIO_BYTES ? "audio_too_large" : null;
   }
   return "unsupported_media_type";
+}
+
+function startsWith(bytes: Uint8Array, sig: number[], offset = 0): boolean {
+  if (bytes.length < offset + sig.length) return false;
+  return sig.every((b, i) => bytes[offset + i] === b);
+}
+
+function ascii(bytes: Uint8Array, offset: number, text: string): boolean {
+  if (bytes.length < offset + text.length) return false;
+  for (let i = 0; i < text.length; i++) {
+    if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+/** Detect the real media family from magic bytes instead of trusting the
+ *  client-declared Content-Type. Returns the canonical MIME or null. */
+export function sniffMediaMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 4) return null;
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (ascii(bytes, 0, "GIF87a") || ascii(bytes, 0, "GIF89a")) return "image/gif";
+  if (ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP")) return "image/webp";
+  if (ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WAVE")) return "audio/wav";
+  if (ascii(bytes, 0, "OggS")) return "audio/ogg";
+  if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3])) return "audio/webm";
+  if (bytes.length >= 8 && ascii(bytes, 4, "ftyp")) return "audio/mp4";
+  if (ascii(bytes, 0, "ID3")) return "audio/mpeg";
+  if (
+    bytes.length >= 2 &&
+    bytes[0] === 0xff &&
+    (bytes[1] & 0xf6) === 0xf0
+  ) {
+    return "audio/aac";
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) {
+    return "audio/mpeg";
+  }
+  return null;
 }
 
 export function mediaKindOf(mimeType: string): MediaKind | null {
