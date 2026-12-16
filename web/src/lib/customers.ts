@@ -29,6 +29,11 @@ export async function searchCustomerIds(
   return (data ?? []).map((r) => r.id as string);
 }
 
+export interface MatchedCustomer {
+  customerId: string;
+  created: boolean;
+}
+
 /**
  * Match or create a Customer by normalized phone within one Business
  * (unique (business_id, phone_e164)). Returns null when there is no usable
@@ -37,7 +42,7 @@ export async function searchCustomerIds(
 export async function matchOrCreateCustomer(
   businessId: string,
   input: { name: string | null; phoneE164: string | null; address: string | null },
-): Promise<string | null> {
+): Promise<MatchedCustomer | null> {
   if (!input.phoneE164) return null;
   const supabase = createServiceClient();
 
@@ -55,7 +60,7 @@ export async function matchOrCreateCustomer(
     if (Object.keys(patch).length > 0) {
       await supabase.from("customers").update(patch).eq("id", existing.id);
     }
-    return existing.id as string;
+    return { customerId: existing.id as string, created: false };
   }
 
   const { data, error } = await supabase
@@ -68,6 +73,19 @@ export async function matchOrCreateCustomer(
     })
     .select("id")
     .single();
-  if (error) throw new Error(`customer create failed: ${error.message}`);
-  return data.id as string;
+
+  if (error) {
+    // 23505 = a concurrent confirm created this customer first: reuse it.
+    if ((error as { code?: string }).code === "23505") {
+      const { data: raced } = await supabase
+        .from("customers")
+        .select("id")
+        .eq("business_id", businessId)
+        .eq("phone_e164", input.phoneE164)
+        .maybeSingle();
+      if (raced) return { customerId: raced.id as string, created: false };
+    }
+    throw new Error(`customer create failed: ${error.message}`);
+  }
+  return { customerId: data.id as string, created: true };
 }

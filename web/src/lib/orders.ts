@@ -60,36 +60,37 @@ export async function confirmDraft(
     .maybeSingle();
   if (!inbox || inbox.status !== "draft") throw new Error("inbox_item_not_draft");
 
-  const customerId = await matchOrCreateCustomer(businessId, {
+  const customer = await matchOrCreateCustomer(businessId, {
     name: input.customer_name,
     phoneE164,
     address: input.address,
   });
+  const customerId = customer?.customerId ?? null;
 
-  const { data: order, error: oErr } = await supabase
-    .from("orders")
-    .insert({
-      business_id: businessId,
-      customer_id: customerId,
-      status: "new",
-      address: cleanText(input.address),
-      // Items carry no prices in MVP (no catalog until P1): total is
-      // Owner-entered or null — never computed from AI output (OQ9).
-      total: input.total,
-      payment_method: cleanText(input.payment_hint),
-      notes: cleanText(input.delivery_notes),
-      source_inbox_id: input.inboxItemId,
-    })
-    .select("id")
-    .single();
-  // 23505 = orders_source_inbox_unique: a concurrent confirm already won.
-  if (oErr) {
-    if ((oErr as { code?: string }).code === "23505") throw new Error("inbox_item_not_draft");
-    throw new Error(`order create failed: ${oErr.message}`);
-  }
-  const orderId = order.id as string;
-
+  let orderId: string | null = null;
   try {
+    const { data: order, error: oErr } = await supabase
+      .from("orders")
+      .insert({
+        business_id: businessId,
+        customer_id: customerId,
+        status: "new",
+        address: cleanText(input.address),
+        // Items carry no prices in MVP (no catalog until P1): total is
+        // Owner-entered or null — never computed from AI output (OQ9).
+        total: input.total,
+        payment_method: cleanText(input.payment_hint),
+        notes: cleanText(input.delivery_notes),
+        source_inbox_id: input.inboxItemId,
+      })
+      .select("id")
+      .single();
+    // 23505 = orders_source_inbox_unique: a concurrent confirm already won.
+    if (oErr) {
+      if ((oErr as { code?: string }).code === "23505") throw new Error("inbox_item_not_draft");
+      throw new Error(`order create failed: ${oErr.message}`);
+    }
+    orderId = order.id as string;
     if (input.items.length > 0) {
       const { error: iErr } = await supabase.from("order_items").insert(
         input.items.map((i) => ({
@@ -117,13 +118,29 @@ export async function confirmDraft(
       .eq("status", "draft");
     if (uErr) throw new Error(`inbox confirm failed: ${uErr.message}`);
   } catch (e) {
-    // Best-effort compensation: no half-written orders on the board.
-    await supabase.from("orders").delete().eq("id", orderId);
+    // Best-effort compensation: no half-written orders on the board, and no
+    // orphan customer if this confirm was the one that created it.
+    if (orderId) await supabase.from("orders").delete().eq("id", orderId);
+    if (customer?.created) {
+      try {
+        const { data: stillUsed } = await supabase
+          .from("orders")
+          .select("id")
+          .eq("customer_id", customer.customerId)
+          .limit(1)
+          .maybeSingle();
+        if (!stillUsed) {
+          await supabase.from("customers").delete().eq("id", customer.customerId);
+        }
+      } catch {
+        // Cleanup is best-effort; never mask the original failure.
+      }
+    }
     throw e;
   }
 
   await incrementUsage(businessId, { ordersCreated: 1 });
-  return { orderId, customerId };
+  return { orderId: orderId as string, customerId };
 }
 
 export async function transitionOrder(
@@ -162,5 +179,14 @@ export async function transitionOrder(
     to_status: to,
     actor_id: actorId,
   });
-  if (eErr) throw new Error(`order_event create failed: ${eErr.message}`);
+  if (eErr) {
+    // Compensate: never leave a status change without its audit event.
+    await supabase
+      .from("orders")
+      .update({ status: from })
+      .eq("id", orderId)
+      .eq("business_id", businessId)
+      .eq("status", to);
+    throw new Error(`order_event create failed: ${eErr.message}`);
+  }
 }
