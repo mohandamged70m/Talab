@@ -1,38 +1,80 @@
-/** Map API error codes to owner-facing Arabic. Raw codes/internal messages
- *  must never reach the UI (they read as bugs and leak internals). */
+import type { Locale } from "./i18n";
 
-const MESSAGES: Record<string, string> = {
-  invalid_phone: "رقم الهاتف غير صحيح — تأكد أنه رقم موبايل مصري (11 رقماً يبدأ بـ 01).",
-  inbox_item_not_draft: "هذا الطلب تم تأكيده من قبل أو لم يعد موجوداً.",
-  order_not_found: "الطلب غير موجود أو ليس ضمن طلباتك.",
-  invalid_transition: "لا يمكن تغيير حالة الطلب إلى هذه الحالة من حالته الحالية.",
-  text_required: "الصق رسالة الطلب أولاً.",
-  text_too_long: "الرسالة طويلة جداً — الصق رسالة الطلب فقط.",
-  file_missing: "لم يتم اختيار ملف.",
-  image_too_large: "الصورة كبيرة جداً (الحد الأقصى 10 ميجابايت).",
-  audio_too_large: "الملف الصوتي كبير جداً (الحد الأقصى 25 ميجابايت).",
-  unsupported_media_type: "نوع الملف غير مدعوم — ارفع صورة أو رسالة صوتية.",
-  unauthorized: "سجّل الدخول أولاً.",
-  no_business: "ليس لديك نشاط تجاري بعد — أنشئه أولاً من صفحة البداية.",
-  business_exists: "لديك نشاط تجاري بالفعل.",
-  create_failed: "تعذّر إنشاء النشاط التجاري. حاول مرة أخرى.",
-  confirm_failed: "تعذّر تأكيد الطلب. حاول مرة أخرى.",
-  transition_failed: "تعذّر تغيير حالة الطلب. حاول مرة أخرى.",
-  ingest_failed: "تعذّر حفظ الطلب. حاول مرة أخرى.",
-  auth_not_configured: "تسجيل الدخول غير مُفعّل بعد.",
-  supabase_not_configured: "قاعدة البيانات غير مُهيّأة بعد.",
+/** Map API error codes to owner-facing copy in the UI locale. Raw
+ *  codes/internal messages must never reach the UI (they read as bugs
+ *  and leak internals). */
+
+const MESSAGES: Record<Locale, Record<string, string>> = {
+  ar: {
+    invalid_phone: "رقم الهاتف غير صحيح — تأكد أنه رقم موبايل مصري (11 رقماً يبدأ بـ 01).",
+    inbox_item_not_draft: "هذا الطلب تم تأكيده من قبل أو لم يعد موجوداً.",
+    order_not_found: "الطلب غير موجود أو ليس ضمن طلباتك.",
+    invalid_transition: "لا يمكن تغيير حالة الطلب إلى هذه الحالة من حالته الحالية.",
+    text_required: "الصق رسالة الطلب أولاً.",
+    text_too_long: "الرسالة طويلة جداً — الصق رسالة الطلب فقط.",
+    file_missing: "لم يتم اختيار ملف.",
+    image_too_large: "الصورة كبيرة جداً (الحد الأقصى 10 ميجابايت).",
+    audio_too_large: "الملف الصوتي كبير جداً (الحد الأقصى 25 ميجابايت).",
+    unsupported_media_type: "نوع الملف غير مدعوم — ارفع صورة أو رسالة صوتية.",
+    unauthorized: "سجّل الدخول أولاً.",
+    no_business: "ليس لديك نشاط تجاري بعد — أنشئه أولاً من صفحة البداية.",
+    business_exists: "لديك نشاط تجاري بالفعل.",
+    create_failed: "تعذّر إنشاء النشاط التجاري. حاول مرة أخرى.",
+    confirm_failed: "تعذّر تأكيد الطلب. حاول مرة أخرى.",
+    transition_failed: "تعذّر تغيير حالة الطلب. حاول مرة أخرى.",
+    ingest_failed: "تعذّر حفظ الطلب. حاول مرة أخرى.",
+    auth_not_configured: "تسجيل الدخول غير مُفعّل بعد.",
+    supabase_not_configured: "قاعدة البيانات غير مُهيّأة بعد.",
+  },
+  en: {
+    invalid_phone: "That phone number isn't valid — make sure it's an Egyptian mobile number (01 followed by 9 digits).",
+    inbox_item_not_draft: "This order was already confirmed or no longer exists.",
+    order_not_found: "That order doesn't exist or isn't yours.",
+    invalid_transition: "This order can't move to that status from its current status.",
+    text_required: "Paste the order message first.",
+    text_too_long: "That message is too long — paste just the order message.",
+    file_missing: "No file was selected.",
+    image_too_large: "That image is too large (10 MB max).",
+    audio_too_large: "That audio file is too large (25 MB max).",
+    unsupported_media_type: "That file type isn't supported — upload an image or a voice note.",
+    unauthorized: "Sign in first.",
+    no_business: "You don't have a business yet — create one from the start page first.",
+    business_exists: "You already have a business.",
+    create_failed: "Couldn't create your business. Try again.",
+    confirm_failed: "Couldn't confirm the order. Try again.",
+    transition_failed: "Couldn't change the order status. Try again.",
+    ingest_failed: "Couldn't save the order. Try again.",
+    auth_not_configured: "Sign-in isn't enabled yet.",
+    supabase_not_configured: "The database isn't configured yet.",
+  },
 };
 
-const PREFIXES: Array<[string, string]> = [
-  ["invalid_transition:", MESSAGES.invalid_transition],
-];
+const FALLBACK: Record<Locale, string> = {
+  ar: "حدث خطأ غير متوقع. حاول مرة أخرى.",
+  en: "Something went wrong. Try again.",
+};
 
-export function arabicError(code: string | undefined | null, status?: number): string {
+function fallbackWithStatus(locale: Locale, status?: number): string {
+  if (!status) return FALLBACK[locale];
+  return locale === "ar"
+    ? `حدث خطأ (رمز ${status}). حاول مرة أخرى.`
+    : `Something went wrong (error ${status}). Try again.`;
+}
+
+export function localizedError(
+  code: string | undefined | null,
+  status?: number,
+  locale: Locale = "ar",
+): string {
+  const messages = MESSAGES[locale];
   if (code) {
-    if (MESSAGES[code]) return MESSAGES[code];
-    for (const [prefix, msg] of PREFIXES) {
-      if (code.startsWith(prefix)) return msg;
-    }
+    if (messages[code]) return messages[code];
+    if (code.startsWith("invalid_transition:")) return messages.invalid_transition;
   }
-  return status ? `حدث خطأ (رمز ${status}). حاول مرة أخرى.` : "حدث خطأ غير متوقع. حاول مرة أخرى.";
+  return fallbackWithStatus(locale, status);
+}
+
+/** Back-compat wrapper (Arabic default). */
+export function arabicError(code: string | undefined | null, status?: number): string {
+  return localizedError(code, status, "ar");
 }

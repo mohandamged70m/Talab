@@ -45,15 +45,24 @@ export async function getDailySummary(businessId: string): Promise<DailySummary>
     .sort((a, b) => b.quantity - a.quantity)
     .slice(0, 5);
 
-  const { data: allOrders } = await supabase
-    .from("orders")
-    .select("customer_id")
-    .eq("business_id", businessId)
-    .not("customer_id", "is", null);
+  // Paginated: PostgREST caps one response (~1000 rows), so a single
+  // unbounded fetch would silently miss repeat customers at scale.
   const counts = new Map<string, number>();
-  for (const o of allOrders ?? []) {
-    const cid = o.customer_id as string;
-    counts.set(cid, (counts.get(cid) ?? 0) + 1);
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data: allOrders } = await supabase
+      .from("orders")
+      .select("customer_id")
+      .eq("business_id", businessId)
+      .not("customer_id", "is", null)
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    const rows = allOrders ?? [];
+    for (const o of rows) {
+      const cid = o.customer_id as string;
+      counts.set(cid, (counts.get(cid) ?? 0) + 1);
+    }
+    if (rows.length < PAGE) break;
   }
   const repeatIds = [...counts.entries()]
     .filter(([, n]) => n > 1)

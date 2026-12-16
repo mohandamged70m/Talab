@@ -41,11 +41,26 @@ export function cairoDayStartUtc(now: Date = new Date()): Date {
 
 /** Human-friendly Arabic date+time for order/draft cards. */
 export function formatDateTimeAr(iso: string): string {
-  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+  return formatDateTime(iso, "ar");
+}
+
+/** Locale-aware date+time (Africa/Cairo calendar in both languages). */
+export function formatDateTime(iso: string, locale: "ar" | "en" = "ar"): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
     timeZone: "Africa/Cairo",
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(iso));
+}
+
+/** Long-form Cairo calendar date for headings (e.g. weekday + day + month). */
+export function formatCairoDate(locale: "ar" | "en", at: Date = new Date()): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
+    timeZone: "Africa/Cairo",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(at);
 }

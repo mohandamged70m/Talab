@@ -2,22 +2,21 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { arabicError } from "@/lib/error-messages";
-
-const NEXT_LABELS: Record<string, string> = {
-  preparing: "قيد التجهيز",
-  shipped: "تم الشحن",
-  delivered: "تم التوصيل",
-  cancelled: "إلغاء",
-};
+import { localizedError } from "@/lib/error-messages";
+import type { Dictionary, Locale } from "@/lib/i18n";
 
 export default function TransitionButtons({
   orderId,
   allowedNext,
+  locale,
+  t,
 }: {
   orderId: string;
   allowedNext: string[];
+  locale: Locale;
+  t: Dictionary;
 }) {
+  const NEXT_LABELS = t.transition.labels;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,13 +32,13 @@ export default function TransitionButtons({
       });
       if (!res.ok) {
         const data = (await res.json()) as { error?: string };
-        setError(arabicError(data.error, res.status));
+        setError(localizedError(data.error, res.status, locale));
         router.refresh();
         return;
       }
       router.refresh();
     } catch {
-      setError("تعذّر الاتصال بالخادم");
+      setError(t.connectionError);
     } finally {
       setBusy(false);
     }
@@ -47,20 +46,20 @@ export default function TransitionButtons({
 
   if (allowedNext.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {allowedNext.map((to) => (
         <button
           key={to}
           type="button"
           disabled={busy}
           onClick={() => void move(to)}
-          className="rounded-full border border-teal-700 px-4 py-2 font-semibold text-teal-700 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center rounded-full border-2 border-accent px-4 py-2 font-semibold text-accent transition-colors duration-150 hover:bg-muted disabled:opacity-50 motion-reduce:transition-none"
         >
-          {NEXT_LABELS[to] ?? to}
+          {busy ? t.transition.updating : (NEXT_LABELS[to] ?? to)}
         </button>
       ))}
       {error && (
-        <span role="alert" className="text-red-600">
+        <span role="alert" className="text-red-700 dark:text-red-300">
           {error}
         </span>
       )}

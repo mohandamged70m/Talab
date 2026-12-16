@@ -6,15 +6,11 @@ import { createServiceClient } from "@/lib/supabase";
 import { STATUS_FLOW, type OrderStatus } from "@/lib/orders";
 import { buildConfirmationMessage, buildWhatsAppLink } from "@/lib/notifier";
 import { searchCustomerIds } from "@/lib/customers";
-import { formatDateTimeAr } from "@/lib/dates";
+import { formatDateTime } from "@/lib/dates";
+import { formatCount, formatMoneyEGP } from "@/lib/format";
+import PageSkeleton from "@/components/PageSkeleton";
+import { getDictionary, getLocale } from "@/lib/i18n";
 
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  new: "جديد",
-  preparing: "قيد التجهيز",
-  shipped: "تم الشحن",
-  delivered: "تم التوصيل",
-  cancelled: "ملغي",
-};
 const STATUSES: OrderStatus[] = ["new", "preparing", "shipped", "delivered", "cancelled"];
 
 interface OrderRow {
@@ -32,7 +28,16 @@ async function OrdersPageInner({
 }: {
   searchParams: Promise<{ status?: string; q?: string }>;
 }) {
-  const session = await requireBusinessPage();
+  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const t = getDictionary(locale);
+  const o = t.orders;
+  const STATUS_LABELS: Record<OrderStatus, string> = {
+    new: t.statuses.new,
+    preparing: t.statuses.preparing,
+    shipped: t.statuses.shipped,
+    delivered: t.statuses.delivered,
+    cancelled: t.statuses.cancelled,
+  };
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { status, q } = await searchParams;
@@ -63,54 +68,72 @@ async function OrdersPageInner({
     .eq("status", "draft");
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6\">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">الطلبات</h1>
+        <h1 className="text-[28px] font-bold sm:text-3xl">{o.title}</h1>
         <a
           href={`/api/orders/export${status && STATUSES.includes(status as OrderStatus) ? `?status=${status}` : ""}`}
-          className="rounded-full border border-teal-700 px-4 py-2 font-semibold text-teal-700"
+          className="inline-flex min-h-11 items-center rounded-full border-2 border-accent px-4 py-2 font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none"
         >
-          تصدير CSV
+          {o.exportCsv}
         </a>
       </div>
 
       {(staleDrafts ?? 0) > 0 && (
-        <p className="rounded-xl bg-amber-50 p-3 dark:bg-amber-950">
-          لديك {staleDrafts} مسوّدة بانتظار التأكيد —{" "}
-          <Link href="/inbox" className="font-semibold underline">
-            مراجعة المسودات
+        <p className="rounded-xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          {o.staleDraftsPre} <span className="tabular-nums">{formatCount(staleDrafts ?? 0, locale)}</span> {o.staleDraftsPost}{" "}
+          <Link href="/inbox" className="font-semibold underline underline-offset-4">
+            {o.reviewDrafts}
           </Link>
         </p>
       )}
 
-      <form className="flex gap-2">
+      <form className="flex flex-wrap gap-2" role="search">
+        <label htmlFor="order-search" className="sr-only">
+          {o.searchAria}
+        </label>
         <input
+          id="order-search"
           name="q"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
           defaultValue={q ?? ""}
-          placeholder="بحث بالاسم أو رقم الهاتف"
-          className="flex-1 rounded-xl border p-3"
+          placeholder={o.searchPlaceholder}
+          className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-card p-3 text-base"
         />
-        <select name="status" defaultValue={status ?? ""} className="rounded-xl border p-3">
-          <option value="">كل الحالات</option>
+        <label htmlFor="order-status-filter" className="sr-only">
+          {o.statusFilterAria}
+        </label>
+        <select
+          id="order-status-filter"
+          name="status"
+          defaultValue={status ?? ""}
+          className="min-h-11 basis-32 rounded-xl border border-border bg-card p-3 text-base sm:basis-auto"
+        >
+          <option value="">{o.allStatuses}</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {STATUS_LABELS[s]}
             </option>
           ))}
         </select>
-        <button type="submit" className="rounded-xl bg-teal-700 px-5 py-3 font-semibold text-white">
-          بحث
+        <button
+          type="submit"
+          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-xl bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
+        >
+          {o.search}
         </button>
       </form>
 
       {orders.length === 0 && (
         <div className="flex flex-col items-start gap-4">
-          <p className="text-lg opacity-70">لا توجد طلبات بعد.</p>
+          <p className="text-lg text-muted-foreground">{o.empty}</p>
           <Link
             href="/capture"
-            className="rounded-full bg-teal-700 px-8 py-4 text-xl font-semibold text-white"
+            className="inline-flex min-h-12 items-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
           >
-            التقاط أول طلب
+            {o.firstOrder}
           </Link>
         </div>
       )}
@@ -118,7 +141,7 @@ async function OrdersPageInner({
       {STATUSES.filter((s) => orders.some((o) => o.status === s)).map((s) => (
         <section key={s}>
           <h2 className="mb-2 text-xl font-bold">
-            {STATUS_LABELS[s]} ({orders.filter((o) => o.status === s).length})
+            {STATUS_LABELS[s]} (<span className="tabular-nums">{formatCount(orders.filter((ord) => ord.status === s).length, locale)}</span>)
           </h2>
           <div className="flex flex-col gap-3">
             {orders
@@ -136,16 +159,20 @@ async function OrdersPageInner({
                     )
                   : null;
                 return (
-                  <article key={o.id} className="rounded-2xl border p-4">
+                  <article key={o.id} className="rounded-2xl border border-border bg-card p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <Link href={`/orders/${o.id}`} className="text-lg font-semibold underline">
-                        {o.customer?.name ?? "عميل بدون اسم"}
+                      <Link
+                        href={`/orders/${o.id}`}
+                        className="min-w-0 text-lg font-semibold underline underline-offset-4"
+                        aria-label={`${t.orders.orderAriaMiddle} ${o.customer?.name ?? t.unnamedCustomer} — ${STATUS_LABELS[o.status]}, ${formatDateTime(o.created_at, locale)}`}
+                      >
+                        {o.customer?.name ?? t.unnamedCustomer}
                       </Link>
-                      <span dir="ltr" className="opacity-70">
+                      <span dir="ltr" className="tabular-nums text-muted-foreground">
                         {o.customer?.phone_e164 ?? ""}
                       </span>
                     </div>
-                    <p className="text-sm opacity-60">{formatDateTimeAr(o.created_at)}</p>
+                    <p className="text-sm text-muted-foreground">{formatDateTime(o.created_at, locale)}</p>
                     <ul className="mt-1">
                       {o.items.map((i, idx) => (
                         <li key={idx}>
@@ -154,17 +181,19 @@ async function OrdersPageInner({
                         </li>
                       ))}
                     </ul>
-                    {o.total != null && <p>الإجمالي: {o.total} ج.م</p>}
+                    {o.total != null && (
+                      <p className="tabular-nums">{t.orders.total}: {formatMoneyEGP(o.total, locale)}</p>
+                    )}
                     <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <TransitionButtons orderId={o.id} allowedNext={STATUS_FLOW[o.status]} />
+                      <TransitionButtons orderId={o.id} allowedNext={STATUS_FLOW[o.status]} locale={locale} t={t} />
                       {waLink && (
                         <a
                           href={waLink}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-full bg-green-600 px-4 py-2 font-semibold text-white"
+                          className="inline-flex min-h-11 items-center rounded-full bg-green-700 px-4 py-2 font-semibold text-white transition-colors duration-150 hover:bg-green-800 motion-reduce:transition-none"
                         >
-                          تأكيد عبر واتساب
+                          {t.orders.whatsappConfirm}
                         </a>
                       )}
                     </div>
@@ -180,7 +209,7 @@ async function OrdersPageInner({
 
 export default function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton variant="list" />}>
       <OrdersPageInner searchParams={searchParams} />
     </Suspense>
   );

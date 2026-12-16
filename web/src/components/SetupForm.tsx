@@ -2,19 +2,26 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { arabicError } from "@/lib/error-messages";
+import { localizedError } from "@/lib/error-messages";
+import type { Dictionary, Locale } from "@/lib/i18n";
 
-export default function SetupForm() {
+export default function SetupForm({ locale, t }: { locale: Locale; t: Dictionary }) {
+  const c = t.setupForm;
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function fail(message: string) {
+    setError(message);
+    document.getElementById("business-name")?.focus();
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("اكتب اسم النشاط التجاري أولاً.");
+      fail(c.emptyNameError);
       return;
     }
     setBusy(true);
@@ -33,44 +40,54 @@ export default function SetupForm() {
         return;
       }
       if (!res.ok) {
-        setError(arabicError(data.error, res.status));
+        fail(localizedError(data.error, res.status, locale));
         return;
       }
       router.replace("/capture");
       router.refresh();
     } catch {
-      setError("تعذّر الاتصال بالخادم");
+      fail(t.connectionError);
     } finally {
       setBusy(false);
     }
   }
 
+  const errorId = error ? "business-name-error" : undefined;
+
   return (
     <form onSubmit={handleSubmit} className="flex w-full max-w-md flex-col gap-4">
-      <label className="flex flex-col gap-1 text-lg font-semibold">
-        اسم النشاط التجاري
+      <label htmlFor="business-name" className="flex flex-col gap-1 text-lg font-semibold">
+        {c.label}
         <input
+          id="business-name"
+          name="business_name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="مثال: محل نور للعبايات"
+          placeholder={c.placeholder}
           autoComplete="organization"
-          className="w-full rounded-xl border p-3 text-lg font-normal"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : "business-name-hint"}
+          className="w-full rounded-xl border border-border bg-card p-3 text-lg font-normal"
         />
       </label>
-      <p className="text-sm opacity-70">
-        سيظهر هذا الاسم في طلباتك. العملة الافتراضية: الجنيه المصري (ج.م) — يمكنك تغيير أي شيء لاحقاً.
+      <p id="business-name-hint" className="text-sm text-muted-foreground">
+        {c.hint}
       </p>
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">
+        <p
+          id={errorId}
+          role="alert"
+          className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
+        >
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={busy}
-        className="rounded-full bg-teal-700 px-8 py-4 text-xl font-semibold text-white disabled:opacity-50"
+        className="inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 motion-reduce:transition-none"
       >
-        {busy ? "جارٍ الإنشاء…" : "إنشاء النشاط التجاري والبدء"}
+        {busy ? c.creating : c.create}
       </button>
     </form>
   );

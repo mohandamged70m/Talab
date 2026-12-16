@@ -2,17 +2,21 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
 import { createServiceClient } from "@/lib/supabase";
+import { formatDateTime } from "@/lib/dates";
+import { formatCount, formatMoneyEGP } from "@/lib/format";
+import { BackIcon } from "@/components/icons";
+import PageSkeleton from "@/components/PageSkeleton";
+import { getDictionary, getLocale } from "@/lib/i18n";
 
-const STATUS_LABELS: Record<string, string> = {
-  new: "جديد",
-  preparing: "قيد التجهيز",
-  shipped: "تم الشحن",
-  delivered: "تم التوصيل",
-  cancelled: "ملغي",
-};
+
+const backLinkCls =
+  "inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline underline-offset-4";
 
 async function CustomerDetailPageInner({ params }: { params: Promise<{ id: string }> }) {
-  const session = await requireBusinessPage();
+  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const t = getDictionary(locale);
+  const d = t.customerDetail;
+  const STATUS_LABELS: Record<string, string> = t.statuses;
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { id } = await params;
@@ -26,8 +30,13 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
     .maybeSingle();
   if (!customer) {
     return (
-      <main className="flex flex-1 items-center justify-center p-8">
-        <p className="text-lg">لم يتم العثور على هذا العميل.</p>
+      <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <h1 className="text-2xl font-bold">{d.notFoundTitle}</h1>
+        <p className="text-muted-foreground">{d.notFoundBody}</p>
+        <Link href="/customers" className={backLinkCls}>
+          <BackIcon className="size-5" />
+          {d.backToCustomers}
+        </Link>
       </main>
     );
   }
@@ -43,41 +52,54 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
   const spent = list.reduce((s, o) => s + (typeof o.total === "number" ? o.total : 0), 0);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-6">
-      <Link href="/customers" className="font-semibold text-teal-700 underline">
-        ← كل العملاء
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:p-6\">
+      <Link href="/customers" className={backLinkCls}>
+        <BackIcon className="size-5" />
+        {d.backToCustomers}
       </Link>
-      <h1 className="text-3xl font-bold">{customer.name ?? "بدون اسم"}</h1>
-      <p dir="ltr" className="text-start">
+      <h1 className="break-words text-[28px] font-bold sm:text-3xl">{customer.name ?? t.unnamed}</h1>
+      <p dir="ltr" className="text-start tabular-nums">
         {customer.phone_e164}
       </p>
       {typeof customer.default_address === "string" && customer.default_address && (
-        <p>العنوان الافتراضي: {customer.default_address}</p>
+        <p>{d.defaultAddress}: {customer.default_address}</p>
       )}
-      <p>
-        عدد الطلبات: {list.length} — إجمالي الإنفاق: {spent} ج.م
+      <p className="tabular-nums">
+        {d.ordersCount}: {formatCount(list.length, locale)} — {d.totalSpent}: {formatMoneyEGP(spent, locale)}
       </p>
 
-      <section>
-        <h2 className="mb-2 text-xl font-bold">سجل الطلبات</h2>
-        {list.length === 0 && <p className="opacity-70">لا توجد طلبات بعد.</p>}
+      <section aria-labelledby="order-history-heading">
+        <h2 id="order-history-heading" className="mb-2 text-xl font-bold">
+          {d.historyHeading}
+        </h2>
+        {list.length === 0 && <p className="text-muted-foreground">{d.noOrders}</p>}
         <ul className="flex flex-col gap-3">
-          {list.map((o) => (
-            <li key={o.id as string} className="rounded-2xl border p-4">
-              <Link href={`/orders/${o.id}`} className="font-semibold underline">
-                {STATUS_LABELS[o.status as string] ?? (o.status as string)}
-              </Link>
-              <span className="opacity-60"> — {new Date(o.created_at as string).toLocaleDateString("ar-EG")}</span>
-              {typeof o.total === "number" && <p>الإجمالي: {o.total} ج.م</p>}
-              <ul>
-                {((o.items ?? []) as Array<{ name: string; quantity: number | null }>).map((i, idx) => (
-                  <li key={idx}>
-                    {i.name} × {i.quantity ?? 1}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
+          {list.map((o) => {
+            const statusLabel = STATUS_LABELS[o.status as string] ?? (o.status as string);
+            const when = formatDateTime(o.created_at as string, locale);
+            return (
+              <li key={o.id as string} className="rounded-2xl border border-border bg-card p-4">
+                <Link
+                  href={`/orders/${o.id}`}
+                  className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+                  aria-label={`${d.viewOrderAria} — ${statusLabel}, ${when}`}
+                >
+                  {statusLabel}
+                </Link>
+                <span className="text-muted-foreground"> — {when}</span>
+                {typeof o.total === "number" && (
+                  <p className="tabular-nums">{d.total}: {formatMoneyEGP(o.total, locale)}</p>
+                )}
+                <ul>
+                  {((o.items ?? []) as Array<{ name: string; quantity: number | null }>).map((i, idx) => (
+                    <li key={idx}>
+                      {i.name} × <span className="tabular-nums">{formatCount(i.quantity ?? 1, locale)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </main>
@@ -86,7 +108,7 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
 
 export default function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton variant="detail" />}>
       <CustomerDetailPageInner params={params} />
     </Suspense>
   );

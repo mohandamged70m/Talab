@@ -1,0 +1,126 @@
+/**
+ * One stroke-icon vocabulary for Talab chrome (UI Taste: no emoji/unicode
+ * glyphs as icons). All icons are decorative — the adjacent label carries
+ * the meaning, so they are hidden from assistive tech.
+ */
+interface IconProps {
+  className?: string;
+}
+
+function Base({
+  className,
+  children,
+}: IconProps & { children: React.ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function CaptureIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M12 5v14M5 12h14" />
+    </Base>
+  );
+}
+
+export function OrdersIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <path d="M4 6h.01M4 12h.01M4 18h.01" />
+    </Base>
+  );
+}
+
+export function DraftIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+      <path d="M14 3v6h6M9 15l5-5M12.5 13.5l-1.7 1.7H9z" />
+    </Base>
+  );
+}
+
+export function CustomersIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+      <path d="M16 5.2a3.5 3.5 0 0 1 0 6.1M17.5 14.3c2 .8 3.5 2.7 3.5 5.2" />
+    </Base>
+  );
+}
+
+export function SummaryIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      <path d="M2 20h20" />
+    </Base>
+  );
+}
+
+/** Points left = "forward" in RTL reading order; flips in LTR. */
+export function ForwardIcon({ className }: IconProps) {
+  return (
+    <Base className={`ltr:-scale-x-100 ${className ?? ""}`}>
+      <path d="M14.5 5.5 8 12l6.5 6.5" />
+    </Base>
+  );
+}
+
+export function CameraIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </Base>
+  );
+}
+
+export function MicIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+    </Base>
+  );
+}
+
+/** Points right = "back" in RTL reading order; flips in LTR. */
+export function BackIcon({ className }: IconProps) {
+  return (
+    <Base className={`ltr:-scale-x-100 ${className ?? ""}`}>
+      <path d="M9.5 5.5 16 12l-6.5 6.5" />
+    </Base>
+  );
+}
+
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M4.5 12.5 10 18 19.5 6.5" />
+    </Base>
+  );
+}
+
+export function MissingIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Base>
+  );
+}

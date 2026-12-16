@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { arabicError } from "@/lib/error-messages";
+import { localizedError } from "@/lib/error-messages";
+import type { Dictionary, Locale } from "@/lib/i18n";
 import { validateMedia } from "@/lib/media";
+import { CameraIcon, MicIcon } from "./icons";
 
 interface IngestResponse {
   inboxItemId?: string;
@@ -11,7 +13,19 @@ interface IngestResponse {
   message?: string;
 }
 
-export default function CaptureForm({ initialText = "" }: { initialText?: string }) {
+const uploadLabelCls =
+  "flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card p-4 text-center text-sm font-semibold transition-colors duration-150 hover:border-accent focus-within:ring-2 focus-within:ring-accent motion-reduce:transition-none sm:text-base";
+
+export default function CaptureForm({
+  initialText = "",
+  locale,
+  t,
+}: {
+  initialText?: string;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const c = t.capture;
   const router = useRouter();
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
@@ -29,12 +43,14 @@ export default function CaptureForm({ initialText = "" }: { initialText?: string
       });
       const data = (await res.json()) as IngestResponse;
       if (!res.ok || !data.inboxItemId) {
-        setError(arabicError(data.error, res.status));
+        setError(localizedError(data.error, res.status, locale));
+        document.getElementById("order-text")?.focus();
         return;
       }
       router.push(`/inbox/${data.inboxItemId}/review`);
     } catch {
-      setError("تعذّر الاتصال بالخادم");
+      setError(t.connectionError);
+      document.getElementById("order-text")?.focus();
     } finally {
       setBusy(false);
     }
@@ -46,7 +62,7 @@ export default function CaptureForm({ initialText = "" }: { initialText?: string
     // Fast-fail oversize/unsupported files before burning mobile data.
     const invalid = validateMedia(file.type, file.size);
     if (invalid) {
-      setError(arabicError(invalid));
+      setError(localizedError(invalid, undefined, locale));
       return;
     }
     setBusy(true);
@@ -56,12 +72,12 @@ export default function CaptureForm({ initialText = "" }: { initialText?: string
       const res = await fetch("/api/ingest", { method: "POST", body: form });
       const data = (await res.json()) as IngestResponse;
       if (!res.ok || !data.inboxItemId) {
-        setError(arabicError(data.error, res.status));
+        setError(localizedError(data.error, res.status, locale));
         return;
       }
       router.push(`/inbox/${data.inboxItemId}/review`);
     } catch {
-      setError("تعذّر الاتصال بالخادم");
+      setError(t.connectionError);
     } finally {
       setBusy(false);
     }
@@ -75,49 +91,55 @@ export default function CaptureForm({ initialText = "" }: { initialText?: string
     e.target.value = "";
   }
 
+  const errorId = error ? "capture-error" : undefined;
+
   return (
     <div className="flex w-full max-w-xl flex-col gap-6">
       <form onSubmit={handleText} className="flex flex-col gap-3">
         <label htmlFor="order-text" className="text-lg font-semibold">
-          الصق رسالة الطلب
+          {c.label}
         </label>
         <textarea
           id="order-text"
+          name="order_text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={5}
           required
-          placeholder="مثال: أنا سارة 01012345678 عايزة 2 عباية مقاس L، العنوان مدينة نصر…"
-          className="rounded-xl border p-3 text-lg"
+          autoComplete="off"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={errorId}
+          placeholder={c.placeholder}
+          className="rounded-xl border border-border bg-card p-3 text-lg"
         />
         <button
           type="submit"
           disabled={busy}
-          className="rounded-full bg-teal-700 px-8 py-4 text-xl font-semibold text-white disabled:opacity-50"
+          className="inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 motion-reduce:transition-none"
         >
-          {busy ? "جارٍ المعالجة…" : "استخراج الطلب"}
+          {busy ? c.extracting : c.extract}
         </button>
       </form>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center">
-          <span className="text-2xl">📸</span>
-          <span>رفع لقطة شاشة</span>
+        <label className={uploadLabelCls}>
+          <CameraIcon className="size-8 text-accent" />
+          <span>{c.uploadScreenshot}</span>
           <input
             type="file"
             accept="image/*"
-            className="hidden"
+            className="sr-only"
             disabled={busy}
             onChange={onPick}
           />
         </label>
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 text-center">
-          <span className="text-2xl">🎙️</span>
-          <span>رفع رسالة صوتية</span>
+        <label className={uploadLabelCls}>
+          <MicIcon className="size-8 text-accent" />
+          <span>{c.uploadAudio}</span>
           <input
             type="file"
             accept="audio/*"
-            className="hidden"
+            className="sr-only"
             disabled={busy}
             onChange={onPick}
           />
@@ -125,7 +147,11 @@ export default function CaptureForm({ initialText = "" }: { initialText?: string
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">
+        <p
+          id={errorId}
+          role="alert"
+          className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
+        >
           {error}
         </p>
       )}

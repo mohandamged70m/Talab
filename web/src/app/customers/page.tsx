@@ -2,13 +2,24 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
 import { createServiceClient } from "@/lib/supabase";
+import { formatCount, formatMoneyEGP } from "@/lib/format";
+import PageSkeleton from "@/components/PageSkeleton";
+import { getDictionary, getLocale } from "@/lib/i18n";
+
+/** Strip PostgREST filter syntax from user search text before it is
+ *  interpolated into .or() — a comma/paren would otherwise alter the filter. */
+function escapeOrFilter(q: string): string {
+  return q.replace(/[%_,()]/g, " ").trim();
+}
 
 async function CustomersPageInner({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const session = await requireBusinessPage();
+  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const t = getDictionary(locale);
+  const c = t.customers;
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { q } = await searchParams;
@@ -20,47 +31,78 @@ async function CustomersPageInner({
     .eq("business_id", session.businessId)
     .order("created_at", { ascending: false })
     .limit(200);
-  if (q) query = query.or(`name.ilike.%${q}%,phone_e164.ilike.%${q}%`);
+  const safeQ = q ? escapeOrFilter(q) : "";
+  if (safeQ) query = query.or(`name.ilike.%${safeQ}%,phone_e164.ilike.%${safeQ}%`);
   const { data: customers } = await query;
 
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("customer_id, total")
-    .eq("business_id", session.businessId)
-    .not("customer_id", "is", null);
+  // Aggregate in pages: PostgREST caps a single response (~1000 rows),
+  // so one unbounded fetch would silently undercount larger businesses.
   const agg = new Map<string, { count: number; spent: number }>();
-  for (const o of orders ?? []) {
-    const a = agg.get(o.customer_id as string) ?? { count: 0, spent: 0 };
-    a.count += 1;
-    a.spent += typeof o.total === "number" ? o.total : 0;
-    agg.set(o.customer_id as string, a);
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data: orders } = await supabase
+      .from("orders")
+      .select("customer_id, total")
+      .eq("business_id", session.businessId)
+      .not("customer_id", "is", null)
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    const rows = orders ?? [];
+    for (const o of rows) {
+      const a = agg.get(o.customer_id as string) ?? { count: 0, spent: 0 };
+      a.count += 1;
+      a.spent += typeof o.total === "number" ? o.total : 0;
+      agg.set(o.customer_id as string, a);
+    }
+    if (rows.length < PAGE) break;
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-3xl font-bold">العملاء</h1>
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q ?? ""} placeholder="بحث بالاسم أو رقم الهاتف" className="flex-1 rounded-xl border p-3" />
-        <button type="submit" className="rounded-xl bg-teal-700 px-5 py-3 font-semibold text-white">
-          بحث
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6\">
+      <h1 className="text-[28px] font-bold sm:text-3xl">{c.title}</h1>
+      <form className="flex flex-wrap gap-2" role="search">
+        <label htmlFor="customer-search" className="sr-only">
+          {c.searchAria}
+        </label>
+        <input
+          id="customer-search"
+          name="q"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          defaultValue={q ?? ""}
+          placeholder={c.searchPlaceholder}
+          className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-card p-3 text-base"
+        />
+        <button
+          type="submit"
+          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-xl bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
+        >
+          {c.search}
         </button>
       </form>
 
-      {(customers ?? []).length === 0 && <p className="text-lg opacity-70">لا يوجد عملاء بعد.</p>}
+      {(customers ?? []).length === 0 && (
+        <p className="text-lg text-muted-foreground">{c.empty}</p>
+      )}
 
       <ul className="flex flex-col gap-3">
-        {(customers ?? []).map((c) => {
-          const a = agg.get(c.id as string) ?? { count: 0, spent: 0 };
+        {(customers ?? []).map((cust) => {
+          const a = agg.get(cust.id as string) ?? { count: 0, spent: 0 };
           return (
-            <li key={c.id as string} className="rounded-2xl border p-4">
-              <Link href={`/customers/${c.id}`} className="text-lg font-semibold underline">
-                {c.name ?? "بدون اسم"}
+            <li key={cust.id as string} className="rounded-2xl border border-border bg-card p-4">
+              <Link
+                href={`/customers/${cust.id}`}
+                className="font-semibold underline underline-offset-4"
+                aria-label={`${t.customers.customerAria} ${(cust.name as string | null) ?? t.unnamed}`}
+              >
+                {(cust.name as string | null) ?? t.unnamed}
               </Link>
-              <span dir="ltr" className="ms-2 opacity-70">
-                {c.phone_e164}
+              <span dir="ltr" className="ms-2 tabular-nums text-muted-foreground">
+                {cust.phone_e164}
               </span>
-              <p className="mt-1">
-                طلبات: {a.count} — إجمالي الإنفاق: {a.spent} ج.م
+              <p className="mt-1 tabular-nums">
+                {t.customers.ordersCount}: {formatCount(a.count, locale)} — {t.customers.totalSpent}: {formatMoneyEGP(a.spent, locale)}
               </p>
             </li>
           );
@@ -72,7 +114,7 @@ async function CustomersPageInner({
 
 export default function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton variant="list" />}>
       <CustomersPageInner searchParams={searchParams} />
     </Suspense>
   );

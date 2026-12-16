@@ -2,13 +2,11 @@ import { NextResponse } from "next/server";
 import { getSessionBusiness } from "@/lib/session";
 import { createServiceClient } from "@/lib/supabase";
 import { OrderStatusSchema } from "@/lib/orders";
+import { getDictionary, getLocale } from "@/lib/i18n";
 
-const STATUS_LABELS: Record<string, string> = {
-  new: "جديد",
-  preparing: "قيد التجهيز",
-  shipped: "تم الشحن",
-  delivered: "تم التوصيل",
-  cancelled: "ملغي",
+const HEADERS: Record<string, string[]> = {
+  ar: ["التاريخ", "الحالة", "العميل", "الهاتف", "المنتجات", "الإجمالي (ج.م)", "العنوان", "طريقة الدفع", "ملاحظات"],
+  en: ["Date", "Status", "Customer", "Phone", "Items", "Total (EGP)", "Address", "Payment method", "Notes"],
 };
 
 /** CSV cell: quote-escape, and neutralize spreadsheet formula injection. */
@@ -21,6 +19,8 @@ function cell(value: string | number | null | undefined): string {
 
 /** GET /api/orders/export?status= — CSV download (BOM so Excel reads Arabic). */
 export async function GET(req: Request) {
+  const locale = await getLocale();
+  const STATUS_LABELS: Record<string, string> = getDictionary(locale).statuses;
   const session = await getSessionBusiness();
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
@@ -47,13 +47,13 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "export_failed" }, { status: 500 });
   }
 
-  const header = ["التاريخ", "الحالة", "العميل", "الهاتف", "المنتجات", "الإجمالي (ج.م)", "العنوان", "طريقة الدفع", "ملاحظات"];
+  const header = HEADERS[locale];
   const lines = [header.map(cell).join(",")];
   for (const o of data ?? []) {
     const c = (o as { customer?: { name?: string | null; phone_e164?: string | null } | null }).customer;
     const items = ((o as { items?: Array<{ name: string; quantity: number | null; variant: string | null }> }).items ?? [])
       .map((i) => `${i.name} × ${i.quantity ?? 1}${i.variant ? ` (${i.variant})` : ""}`)
-      .join("؛ ");
+      .join(locale === "ar" ? "؛ " : "; ");
     lines.push(
       [
         new Date(o.created_at as string).toISOString(),
