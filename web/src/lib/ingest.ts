@@ -1,6 +1,33 @@
+import { createHash } from "node:crypto";
 import { createServiceClient } from "./supabase";
 import { extractDraft, type ExtractInput } from "./extractor/gemini";
 import { getMonthlyAiCalls, incrementUsage, monthlyAiLimit } from "./usage";
+
+/** How long an identical text submission counts as a retry/double-tap. */
+const TEXT_DEDUPE_WINDOW_MS = 2 * 60 * 1000;
+
+interface StoredAiResult {
+  draft: IngestResult["draft"];
+  phoneE164: string | null;
+  highlightedFields: string[];
+  extractionSource: "gemini" | "manual";
+}
+
+function resultFromRow(
+  row: { id: unknown; ai_result: unknown },
+  rateLimited = false,
+): IngestResult | null {
+  const ai = row.ai_result as StoredAiResult | null;
+  if (!ai || typeof ai !== "object" || !ai.draft) return null;
+  return {
+    inboxItemId: row.id as string,
+    draft: ai.draft,
+    phoneE164: ai.phoneE164 ?? null,
+    highlightedFields: Array.isArray(ai.highlightedFields) ? ai.highlightedFields : [],
+    extractionSource: ai.extractionSource === "gemini" ? "gemini" : "manual",
+    rateLimited,
+  };
+}
 
 export type InboxSource = "text" | "share_target" | "image" | "audio";
 
@@ -26,9 +53,48 @@ export async function ingest(
 ): Promise<IngestResult> {
   const supabase = createServiceClient();
 
+  // Retry after a lost response (or a double-tap across devices): same text
+  // within the window goes back to the original Inbox Item instead of
+  // creating a duplicate draft and spending another AI call.
+  if (input.kind === "text") {
+    const since = new Date(Date.now() - TEXT_DEDUPE_WINDOW_MS).toISOString();
+    const { data: dup } = await supabase
+      .from("inbox_items")
+      .select("id, ai_result")
+      .eq("business_id", businessId)
+      .eq("raw_text", input.text)
+      .eq("status", "draft")
+      .gte("created_at", since)
+      .not("ai_result", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (dup) {
+      const existing = resultFromRow(dup);
+      if (existing) return existing;
+    }
+  }
+
   let mediaPath: string | null = null;
   if (media) {
-    mediaPath = `${businessId}/${Date.now()}-${crypto.randomUUID()}.${media.ext}`;
+    const hash = createHash("sha256").update(media.bytes).digest("hex").slice(0, 32);
+    // Identical media for an existing draft (retry after a lost response) goes
+    // back to that draft instead of creating a second copy + AI call.
+    const { data: dup } = await supabase
+      .from("inbox_items")
+      .select("id, ai_result")
+      .eq("business_id", businessId)
+      .eq("status", "draft")
+      .like("media_path", `${businessId}/${hash}-%`)
+      .not("ai_result", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (dup) {
+      const existing = resultFromRow(dup);
+      if (existing) return existing;
+    }
+    mediaPath = `${businessId}/${hash}-${crypto.randomUUID()}.${media.ext}`;
     const { error } = await supabase.storage
       .from("inbox-media")
       .upload(mediaPath, media.bytes, { contentType: media.mimeType, upsert: false });
@@ -70,7 +136,12 @@ export async function ingest(
   }
 
   const { draft, phoneE164, highlightedFields } = extraction.result;
-  const aiResult = { draft, phoneE164, highlightedFields, extractionSource: extraction.source };
+  const aiResult: StoredAiResult = {
+    draft,
+    phoneE164,
+    highlightedFields,
+    extractionSource: extraction.source,
+  };
   // Keep the extracted draft even if the first write blips; the raw input is
   // already stored, so a persistent failure degrades to manual review rather
   // than losing the Inbox Item.
