@@ -6,11 +6,10 @@ import { formatDateTime } from "@/lib/dates";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import { BackIcon } from "@/components/icons";
 import PageSkeleton from "@/components/PageSkeleton";
+import { accentLinkCls } from "@/components/ui";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
-
-const backLinkCls =
-  "inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline underline-offset-4";
+const backLinkCls = accentLinkCls;
 
 async function CustomerDetailPageInner({ params }: { params: Promise<{ id: string }> }) {
   const [locale, session] = [await getLocale(), await requireBusinessPage()];
@@ -52,7 +51,7 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
   const spent = list.reduce((s, o) => s + (typeof o.total === "number" ? o.total : 0), 0);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:p-6\">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:p-6">
       <Link href="/customers" className={backLinkCls}>
         <BackIcon className="size-5" />
         {d.backToCustomers}
@@ -108,7 +107,7 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
 
 export default function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<PageSkeleton variant="detail" />}>
+    <Suspense fallback={<PageSkeleton variant="detail" narrow />}>
       <CustomerDetailPageInner params={params} />
     </Suspense>
   );

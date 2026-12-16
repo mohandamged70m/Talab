@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { normalizePhoneE164 } from "@/lib/phone";
+import { MissingIcon } from "./icons";
+import { errorNoticeCls, primaryCtaCls, warnNoticeCls } from "./ui";
 
 export interface DraftItem {
   name: string;
@@ -25,9 +27,8 @@ export interface DraftView {
 
 type FieldErrors = Partial<Record<"phone" | "quantity" | "total", string>>;
 
-const noticeCls =
-  "rounded-xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100";
-const fieldErrorCls = "text-sm font-medium text-red-700 dark:text-red-300";
+const noticeCls = warnNoticeCls;
+const fieldErrorCls = "text-sm font-medium text-danger";
 
 export default function ReviewForm({
   inboxItemId,
@@ -44,7 +45,7 @@ export default function ReviewForm({
   extractionSource: "gemini" | "manual";
   rawText: string | null;
   locale: Locale;
-  t: Dictionary;
+  t: Pick<Dictionary, "reviewForm" | "connectionError" | "unnamed">;
 }) {
   const c = t.reviewForm;
   const FIELD_LABELS = c.fields;
@@ -63,7 +64,10 @@ export default function ReviewForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const hl = (field: string) =>
-    highlightedFields.includes(field) ? "ring-2 ring-amber-500 bg-amber-50 dark:bg-amber-950" : "";
+    highlightedFields.includes(field) ? "ring-2 ring-warn bg-warn-soft" : "";
+  const hlDesc = (field: string) =>
+    highlightedFields.includes(field) ? "review-highlight-note" : undefined;
+  const [badQtyIndex, setBadQtyIndex] = useState<number | null>(null);
 
   function updateItem(i: number, patch: Partial<DraftItem>) {
     setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -89,6 +93,7 @@ export default function ReviewForm({
       (i) => i.name.trim() && (!Number.isInteger(i.quantity) || (i.quantity ?? 0) < 1),
     );
     if (badQtyIndex >= 0) {
+      setBadQtyIndex(badQtyIndex);
       failField(
         "quantity",
         c.quantityInvalid,
@@ -96,6 +101,7 @@ export default function ReviewForm({
       );
       return;
     }
+    setBadQtyIndex(null);
     const totalNum = total.trim() ? Number(total) : null;
     if (totalNum != null && (!Number.isFinite(totalNum) || totalNum < 0)) {
       failField("total", c.totalInvalid, "total");
@@ -132,8 +138,11 @@ export default function ReviewForm({
     }
   }
 
-  const inputCls = "w-full rounded-xl border border-border bg-card p-3 text-lg";
-  const itemInputCls = "rounded-lg border border-border bg-card p-2";
+  const inputCls =
+    "w-full rounded-xl border border-border bg-card p-3 text-lg transition-colors duration-150 focus:border-accent";
+  const itemInputCls =
+    "min-h-11 rounded-xl border border-border bg-card p-2 transition-colors duration-150 focus:border-accent";
+  const labelCls = "text-sm font-bold";
 
   return (
     <form onSubmit={handleConfirm} className="flex w-full max-w-xl flex-col gap-4" noValidate>
@@ -141,24 +150,25 @@ export default function ReviewForm({
         <p className={noticeCls}>{c.manualNotice}</p>
       )}
       {highlightedFields.length > 0 && (
-        <p className={noticeCls}>
+        <p id="review-highlight-note" className={noticeCls}>
           {c.highlightedPre} {highlightedFields.map((f) => FIELD_LABELS[f] ?? f).join(locale === "ar" ? "، " : ", ")}
         </p>
       )}
 
-      <label htmlFor="customer-name" className="flex flex-col gap-1">
+      <label htmlFor="customer-name" className={`flex flex-col gap-1.5 ${labelCls}`}>
         {c.customerName}
         <input
           id="customer-name"
           name="customer_name"
           autoComplete="name"
+          aria-describedby={hlDesc("customer_name")}
           className={`${inputCls} ${hl("customer_name")}`}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <div className="flex flex-col gap-1">
-        <label htmlFor="phone">{c.phone}</label>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="phone" className={labelCls}>{c.phone}</label>
         <input
           id="phone"
           name="phone"
@@ -167,7 +177,11 @@ export default function ReviewForm({
           inputMode="tel"
           dir="ltr"
           aria-invalid={fieldErrors.phone ? true : undefined}
-          aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+          aria-describedby={
+            [hlDesc("phone"), fieldErrors.phone ? "phone-error" : undefined]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           className={`${inputCls} ${hl("phone")}`}
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
@@ -178,12 +192,13 @@ export default function ReviewForm({
           </p>
         )}
       </div>
-      <label htmlFor="address" className="flex flex-col gap-1">
+      <label htmlFor="address" className={`flex flex-col gap-1.5 ${labelCls}`}>
         {c.address}
         <textarea
           id="address"
           name="address"
           autoComplete="street-address"
+          aria-describedby={hlDesc("address")}
           className={`${inputCls} ${hl("address")}`}
           rows={2}
           value={address}
@@ -191,7 +206,7 @@ export default function ReviewForm({
         />
       </label>
 
-      <fieldset className={`flex flex-col gap-2 rounded-xl border border-border p-3 ${hl("items")}`}>
+      <fieldset aria-describedby={hlDesc("items")} className={`flex flex-col gap-2 rounded-xl border border-border p-3 ${hl("items")}`}>
         <legend className="px-1 font-semibold">{c.itemsLegend}</legend>
         {items.map((item, i) => (
           <div key={i} className="flex flex-wrap items-start gap-2">
@@ -212,8 +227,8 @@ export default function ReviewForm({
               type="number"
               inputMode="numeric"
               min={1}
-              aria-invalid={fieldErrors.quantity ? true : undefined}
-              aria-describedby={fieldErrors.quantity ? "quantity-error" : undefined}
+              aria-invalid={badQtyIndex === i ? true : undefined}
+              aria-describedby={badQtyIndex === i ? "quantity-error" : undefined}
               value={item.quantity ?? 1}
               onChange={(e) => updateItem(i, { quantity: Number(e.target.value) })}
             />
@@ -229,10 +244,10 @@ export default function ReviewForm({
             <button
               type="button"
               aria-label={`${c.deleteItemAria} ${i + 1}: ${item.name || t.unnamed}`}
-              className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-lg text-red-700 transition-colors duration-150 hover:bg-red-50 motion-reduce:transition-none dark:text-red-300 dark:hover:bg-red-950"
+              className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-danger transition-colors duration-150 hover:bg-danger-soft motion-reduce:transition-none"
               onClick={() => setItems((prev) => prev.filter((_, idx) => idx !== i))}
             >
-              <span aria-hidden="true">✕</span>
+              <MissingIcon className="size-5" />
             </button>
           </div>
         ))}
@@ -250,28 +265,30 @@ export default function ReviewForm({
         </button>
       </fieldset>
 
-      <label htmlFor="delivery-notes" className="flex flex-col gap-1">
+      <label htmlFor="delivery-notes" className={`flex flex-col gap-1.5 ${labelCls}`}>
         {c.deliveryNotes}
         <input
           id="delivery-notes"
           name="delivery_notes"
+          aria-describedby={hlDesc("delivery_notes")}
           className={`${inputCls} ${hl("delivery_notes")}`}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
         />
       </label>
-      <label htmlFor="payment-hint" className="flex flex-col gap-1">
+      <label htmlFor="payment-hint" className={`flex flex-col gap-1.5 ${labelCls}`}>
         {c.paymentHint}
         <input
           id="payment-hint"
           name="payment_hint"
+          aria-describedby={hlDesc("payment_hint")}
           className={`${inputCls} ${hl("payment_hint")}`}
           value={payment}
           onChange={(e) => setPayment(e.target.value)}
         />
       </label>
-      <div className="flex flex-col gap-1">
-        <label htmlFor="total">{c.total}</label>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="total" className={labelCls}>{c.total}</label>
         <input
           id="total"
           name="total"
@@ -302,7 +319,7 @@ export default function ReviewForm({
           errors above (associated via aria-describedby + focused), so
           showing both would announce the same message twice. */}
       {error && Object.keys(fieldErrors).length === 0 && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">
+        <p role="alert" className={errorNoticeCls}>
           {error}
         </p>
       )}
@@ -310,11 +327,11 @@ export default function ReviewForm({
       {/* Sticky confirm bar on small screens: the form is long, and the
           primary action should never be a full scroll away. Clears the
           fixed bottom nav; static again at lg where that nav hides. */}
-      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t border-border bg-background px-4 py-3 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 motion-reduce:transition-none sm:w-auto"
+          className={`${primaryCtaCls} w-full text-lg shadow-lift disabled:opacity-50 sm:w-auto`}
         >
           {busy ? c.saving : c.confirmOrder}
         </button>

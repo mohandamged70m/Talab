@@ -9,6 +9,10 @@ import { searchCustomerIds } from "@/lib/customers";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import PageSkeleton from "@/components/PageSkeleton";
+import StatusPill from "@/components/StatusPill";
+import EmptyState, { EmptyIcon } from "@/components/EmptyState";
+import { OrdersIcon } from "@/components/icons";
+import { secondaryCtaCls, warnNoticeCls, whatsappCtaCls } from "@/components/ui";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 const STATUSES: OrderStatus[] = ["new", "preparing", "shipped", "delivered", "cancelled"];
@@ -68,19 +72,19 @@ async function OrdersPageInner({
     .eq("status", "draft");
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6\">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold sm:text-3xl">{o.title}</h1>
         <a
           href={`/api/orders/export${status && STATUSES.includes(status as OrderStatus) ? `?status=${status}` : ""}`}
-          className="inline-flex min-h-11 items-center rounded-full border-2 border-accent px-4 py-2 font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none"
+          className={secondaryCtaCls}
         >
           {o.exportCsv}
         </a>
       </div>
 
       {(staleDrafts ?? 0) > 0 && (
-        <p className="rounded-xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <p className={warnNoticeCls}>
           {o.staleDraftsPre} <span className="tabular-nums">{formatCount(staleDrafts ?? 0, locale)}</span> {o.staleDraftsPost}{" "}
           <Link href="/inbox" className="font-semibold underline underline-offset-4">
             {o.reviewDrafts}
@@ -100,7 +104,7 @@ async function OrdersPageInner({
           autoComplete="off"
           defaultValue={q ?? ""}
           placeholder={o.searchPlaceholder}
-          className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-card p-3 text-base"
+          className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-card p-3 text-base transition-colors duration-150 focus:border-accent"
         />
         <label htmlFor="order-status-filter" className="sr-only">
           {o.statusFilterAria}
@@ -109,7 +113,7 @@ async function OrdersPageInner({
           id="order-status-filter"
           name="status"
           defaultValue={status ?? ""}
-          className="min-h-11 basis-32 rounded-xl border border-border bg-card p-3 text-base sm:basis-auto"
+          className="min-h-11 basis-32 rounded-xl border border-border bg-card p-3 text-base transition-colors duration-150 focus:border-accent sm:basis-auto"
         >
           <option value="">{o.allStatuses}</option>
           {STATUSES.map((s) => (
@@ -120,22 +124,23 @@ async function OrdersPageInner({
         </select>
         <button
           type="submit"
-          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-xl bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
+          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-full bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
         >
           {o.search}
         </button>
       </form>
 
       {orders.length === 0 && (
-        <div className="flex flex-col items-start gap-4">
-          <p className="text-lg text-muted-foreground">{o.empty}</p>
-          <Link
-            href="/capture"
-            className="inline-flex min-h-12 items-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
-          >
-            {o.firstOrder}
-          </Link>
-        </div>
+        <EmptyState
+          icon={
+            <EmptyIcon>
+              <OrdersIcon className="size-6" />
+            </EmptyIcon>
+          }
+          text={o.empty}
+          href="/capture"
+          cta={o.firstOrder}
+        />
       )}
 
       {STATUSES.filter((s) => orders.some((o) => o.status === s)).map((s) => (
@@ -159,41 +164,54 @@ async function OrdersPageInner({
                     )
                   : null;
                 return (
-                  <article key={o.id} className="rounded-2xl border border-border bg-card p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <article
+                    key={o.id}
+                    className="rounded-2xl border border-border bg-card p-4 transition-shadow duration-150 hover:shadow-lift motion-reduce:transition-none"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/orders/${o.id}`}
-                        className="min-w-0 text-lg font-semibold underline underline-offset-4"
+                        className="inline-flex min-h-11 min-w-0 items-center text-lg font-bold hover:underline hover:underline-offset-4"
                         aria-label={`${t.orders.orderAriaMiddle} ${o.customer?.name ?? t.unnamedCustomer} — ${STATUS_LABELS[o.status]}, ${formatDateTime(o.created_at, locale)}`}
                       >
                         {o.customer?.name ?? t.unnamedCustomer}
                       </Link>
-                      <span dir="ltr" className="tabular-nums text-muted-foreground">
+                      <StatusPill status={o.status} label={STATUS_LABELS[o.status]} />
+                      <span dir="ltr" className="ms-auto tabular-nums text-muted-foreground">
                         {o.customer?.phone_e164 ?? ""}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground">{formatDateTime(o.created_at, locale)}</p>
-                    <ul className="mt-1">
-                      {o.items.map((i, idx) => (
-                        <li key={idx}>
-                          {i.name} × {i.quantity ?? 1}
-                          {i.variant ? ` (${i.variant})` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                    {o.total != null && (
-                      <p className="tabular-nums">{t.orders.total}: {formatMoneyEGP(o.total, locale)}</p>
+                    {o.items.length > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-1.5">
+                        {o.items.map((i, idx) => (
+                          <li
+                            key={idx}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-sm"
+                          >
+                            <span className="font-medium">{i.name}</span>
+                            {i.variant && <span className="text-muted-foreground">· {i.variant}</span>}
+                            <span className="tabular-nums font-bold text-accent">×{formatCount(i.quantity ?? 1, locale)}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <TransitionButtons orderId={o.id} allowedNext={STATUS_FLOW[o.status]} locale={locale} t={t} />
+                    {o.total != null && (
+                      <p className="mt-2 font-bold tabular-nums">
+                        {t.orders.total}: {formatMoneyEGP(o.total, locale)}
+                      </p>
+                    )}
+                    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
+                      <TransitionButtons
+                        orderId={o.id}
+                        allowedNext={STATUS_FLOW[o.status]}
+                        locale={locale}
+                        t={{ transition: t.transition, connectionError: t.connectionError }}
+                      />
                       {waLink && (
-                        <a
-                          href={waLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-11 items-center rounded-full bg-green-700 px-4 py-2 font-semibold text-white transition-colors duration-150 hover:bg-green-800 motion-reduce:transition-none"
-                        >
+                        <a href={waLink} target="_blank" rel="noreferrer" className={whatsappCtaCls}>
                           {t.orders.whatsappConfirm}
+                          <span className="sr-only"> ({t.opensInNewTab})</span>
                         </a>
                       )}
                     </div>

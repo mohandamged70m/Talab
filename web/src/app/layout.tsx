@@ -5,7 +5,10 @@ import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton } from "@cl
 import { Suspense } from "react";
 import SwRegister from "@/components/SwRegister";
 import BottomNav from "@/components/BottomNav";
+import SidebarNav from "@/components/SidebarNav";
 import LanguageToggle from "@/components/LanguageToggle";
+import { CheckIcon } from "@/components/icons";
+import { BRAND_TEAL } from "@/lib/brand";
 import { dirOf, getDictionary, getLocale } from "@/lib/i18n";
 import "./globals.css";
 
@@ -29,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const instant = false;
 
 export const viewport: Viewport = {
-  themeColor: "#0f766e",
+  themeColor: BRAND_TEAL,
   viewportFit: "cover",
 };
 
@@ -37,13 +40,44 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const clerkKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   const locale = await getLocale();
   const t = getDictionary(locale);
-  const navLinks = [
-    { href: "/capture", label: t.nav.capture },
-    { href: "/inbox", label: t.nav.drafts },
-    { href: "/orders", label: t.nav.orders },
-    { href: "/customers", label: t.nav.customers },
-    { href: "/summary", label: t.nav.summary },
-  ];
+  const brandLink = (
+    <Link
+      href="/"
+      className="flex min-h-11 items-center gap-2 rounded-full py-1 pe-3 ps-1 font-bold"
+      aria-label={t.nav.homeAria}
+    >
+      <span
+        aria-hidden="true"
+        className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"
+      >
+        <CheckIcon className="size-5" />
+      </span>
+      <span lang="ar" translate="no" className="text-xl leading-none">
+        طلب
+      </span>
+      <span translate="no" className="hidden text-xs font-semibold text-muted-foreground sm:inline">
+        Talab
+      </span>
+    </Link>
+  );
+  const languageToggle = (
+    <LanguageToggle locale={locale} ariaLabel={t.nav.languageToggleAria} />
+  );
+  // Clerk's buttons render classless, so chrome (pill shape, full-width
+  // in the sidebar) is applied by the wrappers below via [&>button].
+  const clerkButtons = clerkKey ? (
+    <Suspense>
+      <Show when="signed-out">
+        <SignInButton>{t.nav.signIn}</SignInButton>
+        <span className="hidden min-[480px]:contents">
+          <SignUpButton>{t.nav.signUp}</SignUpButton>
+        </span>
+      </Show>
+      <Show when="signed-in">
+        <UserButton />
+      </Show>
+    </Suspense>
+  ) : null;
   const content = (
     <>
       <a
@@ -52,69 +86,40 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       >
         {t.nav.skipToContent}
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-card [padding-top:env(safe-area-inset-top)]">
-        <div className="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
-          <Link
-            href="/"
-            className="flex min-h-11 items-center gap-2 rounded-full py-1 pe-3 ps-1 font-bold"
-            aria-label={t.nav.homeAria}
-          >
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="size-5"
-              >
-                <path d="M4.5 12.5 10 18 19.5 6.5" />
-              </svg>
-            </span>
-            <span lang="ar" translate="no" className="text-xl leading-none">
-              طلب
-            </span>
-            <span translate="no" className="hidden text-xs font-semibold text-muted-foreground sm:inline">
-              Talab
-            </span>
-          </Link>
-          <nav aria-label={t.nav.mainNavAria} className="hidden items-center gap-1 lg:flex">
-            {navLinks.map(({ href, label }) => (
-              <Link
-                key={href}
-                href={href}
-                className="inline-flex min-h-11 items-center rounded-full px-3 text-base font-medium transition-colors duration-150 hover:bg-muted hover:text-accent motion-reduce:transition-none"
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <div className="ms-auto flex items-center gap-3">
-            <LanguageToggle locale={locale} ariaLabel={t.nav.languageToggleAria} />
-            {clerkKey ? (
-              <Suspense>
-                <Show when="signed-out">
-                  <SignInButton>{t.nav.signIn}</SignInButton>
-                  <SignUpButton>{t.nav.signUp}</SignUpButton>
-                </Show>
-                <Show when="signed-in">
-                  <UserButton />
-                </Show>
-              </Suspense>
-            ) : null}
+      {/* Desktop sidebar (lg+): ChatGPT-shell pattern — brand, then
+          "new capture" + sections, account controls pinned at the foot.
+          Logical `start`/`border-e` keep it on the correct side in RTL. */}
+      <aside className="fixed inset-y-0 start-0 z-40 hidden w-68 flex-col border-e border-border bg-muted/60 lg:flex">
+        <div className="px-4 pt-4 pb-2">{brandLink}</div>
+        <SidebarNav t={t.nav} mainNavAria={t.nav.mainNavAria} />
+        <div className="mt-auto flex flex-col gap-2 border-t border-border bg-card/60 p-4">
+          <span className="self-start">{languageToggle}</span>
+          <span className="flex flex-col gap-2 [&_button]:flex [&_button]:min-h-11 [&_button]:w-full [&_button]:items-center [&_button]:justify-center [&_button]:whitespace-nowrap [&_button]:rounded-full [&_button]:border [&_button]:border-border [&_button]:font-semibold [&_button:hover]:border-accent [&_button:hover]:text-accent">
+            {clerkButtons}
+          </span>
+        </div>
+      </aside>
+      {/* Mobile top bar (below lg): brand + account only — primary
+          navigation lives in the floating dock at the bottom. */}
+      <header className="sticky top-0 z-40 border-b border-border bg-card [padding-top:env(safe-area-inset-top)] lg:hidden">
+        <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center gap-x-3 px-4 py-1">
+          {brandLink}
+          <div className="ms-auto flex items-center gap-2 [&>button]:flex [&>button]:min-h-11 [&>button]:shrink-0 [&>button]:items-center [&>button]:whitespace-nowrap">
+            {languageToggle}
+            {clerkButtons}
           </div>
           <SwRegister />
         </div>
       </header>
-      {/* focus:outline-none: skip-link target only, not a tab stop */}
-      <div id="main-content" tabIndex={-1} className="pb-20 focus:outline-none lg:pb-0">
-        {children}
+      {/* Content column clears the sidebar on lg (logical ps = right in
+          RTL, left in LTR) and the floating dock on mobile. */}
+      <div className="lg:ps-68">
+        {/* focus:outline-none: skip-link target only, not a tab stop */}
+        <div id="main-content" tabIndex={-1} className="pb-28 focus:outline-none lg:pb-0">
+          {children}
+        </div>
       </div>
-      <BottomNav locale={locale} t={t.bottomNav} mainNavAria={t.nav.mainNavAria} />
+      <BottomNav t={t.bottomNav} mainNavAria={t.nav.mainNavAria} />
     </>
   );
   return (

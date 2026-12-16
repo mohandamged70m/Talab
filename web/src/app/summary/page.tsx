@@ -5,25 +5,8 @@ import { getDailySummary } from "@/lib/summary";
 import { formatCairoDate } from "@/lib/dates";
 import { getDictionary, getLocale, intlLocale } from "@/lib/i18n";
 import { CaptureIcon, ForwardIcon, OrdersIcon } from "@/components/icons";
-
-const primaryCta =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none";
-const secondaryCta =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-accent px-6 font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none";
-
-function EmptyState({ text, href, cta }: { text: string; href: string; cta: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
-      <p className="text-muted-foreground">{text}</p>
-      <Link
-        href={href}
-        className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
-      >
-        {cta}
-      </Link>
-    </div>
-  );
-}
+import EmptyState from "@/components/EmptyState";
+import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui";
 
 async function SummaryPageInner() {
   const [locale, session] = [await getLocale(), await requireBusinessPage()];
@@ -41,7 +24,7 @@ async function SummaryPageInner() {
   const now = new Date();
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6\">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold sm:text-3xl">{t.title}</h1>
@@ -61,14 +44,17 @@ async function SummaryPageInner() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <article className="rounded-2xl border border-border bg-card p-5">
-          <p className="text-sm font-semibold text-muted-foreground">{t.ordersToday}</p>
+      <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
+        <article className="rounded-2xl border border-border bg-card p-5 transition-shadow duration-150 hover:shadow-lift motion-reduce:transition-none">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+            <OrdersIcon className="size-4 text-accent" />
+            {t.ordersToday}
+          </p>
           <p className="mt-2 text-[26px] font-bold tabular-nums min-[420px]:text-4xl">{numberFmt.format(s.ordersToday)}</p>
         </article>
-        <article className="rounded-2xl border border-border bg-card p-5">
+        <article className="rounded-2xl border border-border bg-card p-5 transition-shadow duration-150 hover:shadow-lift motion-reduce:transition-none">
           <p className="text-sm font-semibold text-muted-foreground">{t.revenueToday}</p>
-          <p className="mt-2 text-[26px] font-bold tabular-nums min-[420px]:text-4xl">{currencyFmt.format(s.revenueToday)}</p>
+          <p className="mt-2 text-[26px] font-bold tabular-nums text-accent min-[420px]:text-4xl">{currencyFmt.format(s.revenueToday)}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {t.revenueFromPre} {numberFmt.format(s.revenueOrdersCount)} {t.revenueFromPost}
           </p>
@@ -129,15 +115,15 @@ async function SummaryPageInner() {
                 <li key={c.id}>
                   <Link
                     href={`/customers/${c.id}`}
-                    className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-colors duration-150 hover:border-accent motion-reduce:transition-none"
+                    className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
                   >
                     <span
                       aria-hidden="true"
-                      className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-base font-bold text-accent"
+                      className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-base font-bold text-accent"
                     >
                       {displayName.charAt(0)}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{displayName}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold" title={displayName}>{displayName}</span>
                     {c.phone_e164 && (
                       <span dir="ltr" className="shrink-0 text-sm tabular-nums text-muted-foreground">
                         {c.phone_e164}
@@ -159,7 +145,7 @@ async function SummaryPageInner() {
 async function SummarySkeleton() {
   const t = getDictionary(await getLocale()).summary;
   return (
-    <main aria-busy="true" className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6\">
+    <main aria-busy="true" className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
       <p className="sr-only" role="status">
         {t.loading}
       </p>

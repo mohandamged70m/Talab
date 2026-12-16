@@ -5,6 +5,7 @@ import SetupForm from "@/components/SetupForm";
 import { getSessionBusiness } from "@/lib/session";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import PageSkeleton from "@/components/PageSkeleton";
+import { primaryCtaCls } from "@/components/ui";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 /**
@@ -31,10 +32,7 @@ async function SetupPageInner() {
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
         <h1 className="text-2xl font-bold">{t.setup.signInFirstTitle}</h1>
         <p className="max-w-md text-lg text-muted-foreground">{t.setup.signInFirstBody}</p>
-        <Link
-          href="/sign-in"
-          className="inline-flex min-h-12 items-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
-        >
+        <Link href="/sign-in" className={primaryCtaCls}>
           {t.setup.signIn}
         </Link>
         <Link
@@ -48,12 +46,15 @@ async function SetupPageInner() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 px-4 py-8 sm:p-8\">
+    <main className="flex flex-1 flex-col items-center gap-6 px-4 py-8 sm:p-8">
       <div className="text-center">
         <h1 className="text-[28px] font-bold sm:text-3xl">{t.setup.welcomeTitle}</h1>
         <p className="mt-2 max-w-md text-lg text-muted-foreground">{t.setup.welcomeBody}</p>
       </div>
-      <SetupForm locale={locale} t={t} />
+      <SetupForm
+        locale={locale}
+        t={{ setupForm: t.setupForm, connectionError: t.connectionError }}
+      />
     </main>
   );
 }

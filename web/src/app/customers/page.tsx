@@ -4,6 +4,8 @@ import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
 import { createServiceClient } from "@/lib/supabase";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import PageSkeleton from "@/components/PageSkeleton";
+import EmptyState, { EmptyIcon } from "@/components/EmptyState";
+import { CustomersIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 /** Strip PostgREST filter syntax from user search text before it is
@@ -58,7 +60,7 @@ async function CustomersPageInner({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6\">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
       <h1 className="text-[28px] font-bold sm:text-3xl">{c.title}</h1>
       <form className="flex flex-wrap gap-2" role="search">
         <label htmlFor="customer-search" className="sr-only">
@@ -72,42 +74,59 @@ async function CustomersPageInner({
           autoComplete="off"
           defaultValue={q ?? ""}
           placeholder={c.searchPlaceholder}
-          className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-card p-3 text-base"
+          className="min-w-0 flex-1 basis-44 rounded-xl border border-border bg-card p-3 text-base transition-colors duration-150 focus:border-accent"
         />
         <button
           type="submit"
-          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-xl bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
+          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-full bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
         >
           {c.search}
         </button>
       </form>
 
-      {(customers ?? []).length === 0 && (
-        <p className="text-lg text-muted-foreground">{c.empty}</p>
+      {(customers ?? []).length === 0 ? (
+        <EmptyState
+          icon={
+            <EmptyIcon>
+              <CustomersIcon className="size-6" />
+            </EmptyIcon>
+          }
+          text={c.empty}
+        />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {(customers ?? []).map((cust) => {
+            const a = agg.get(cust.id as string) ?? { count: 0, spent: 0 };
+            const displayName = (cust.name as string | null) ?? t.unnamed;
+            return (
+              <li key={cust.id as string}>
+                <Link
+                  href={`/customers/${cust.id}`}
+                  aria-label={`${t.customers.customerAria} ${displayName}`}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-lg font-bold text-accent"
+                  >
+                    {displayName.charAt(0)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{displayName}</span>
+                    <span className="block truncate text-sm tabular-nums text-muted-foreground">
+                      {t.customers.ordersCount}: {formatCount(a.count, locale)} · {t.customers.totalSpent}: {formatMoneyEGP(a.spent, locale)}
+                    </span>
+                  </span>
+                  <span dir="ltr" className="sr-only shrink-0 tabular-nums text-muted-foreground min-[420px]:not-sr-only">
+                    {cust.phone_e164}
+                  </span>
+                  <ForwardIcon className="size-5 shrink-0 text-muted-foreground" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
-
-      <ul className="flex flex-col gap-3">
-        {(customers ?? []).map((cust) => {
-          const a = agg.get(cust.id as string) ?? { count: 0, spent: 0 };
-          return (
-            <li key={cust.id as string} className="rounded-2xl border border-border bg-card p-4">
-              <Link
-                href={`/customers/${cust.id}`}
-                className="font-semibold underline underline-offset-4"
-                aria-label={`${t.customers.customerAria} ${(cust.name as string | null) ?? t.unnamed}`}
-              >
-                {(cust.name as string | null) ?? t.unnamed}
-              </Link>
-              <span dir="ltr" className="ms-2 tabular-nums text-muted-foreground">
-                {cust.phone_e164}
-              </span>
-              <p className="mt-1 tabular-nums">
-                {t.customers.ordersCount}: {formatCount(a.count, locale)} — {t.customers.totalSpent}: {formatMoneyEGP(a.spent, locale)}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
     </main>
   );
 }

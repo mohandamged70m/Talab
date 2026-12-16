@@ -16,6 +16,27 @@
   --accent: #0f766e;
   --accent-hover: #115e59;
   --accent-foreground: #ffffff;
+  /* Tinted surface for active chips/avatars: the accent hue at low
+     saturation instead of a grey, so pressed/selected states read as
+     brand-tinted rather than disabled-looking. */
+  --accent-soft: #e3f2ee;
+  /* Semantic feedback hues (notice boxes, status pills, errors) so
+     warn/danger/success/info are defined once, not per component. */
+  --warn: #92400e;
+  --warn-soft: #fffbeb;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-soft: #fef2f2;
+  --danger-foreground: #ffffff;
+  --success: #15803d;
+  --success-hover: #166534;
+  --success-soft: #f0fdf4;
+  --success-foreground: #ffffff;
+  --info: #0369a1;
+  --info-soft: #e0f2fe;
+  --selection-bg: #99f6e4;
+  --selection-fg: #04211d;
+  --lift: 0 1px 2px rgba(28, 25, 23, 0.06), 0 8px 24px rgba(28, 25, 23, 0.08);
   color-scheme: light;
 }
 
@@ -29,6 +50,20 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-success-soft: var(--success-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --shadow-lift: var(--lift);
   --font-sans: var(--font-arabic);
 }
 
@@ -43,6 +78,20 @@
     --accent: #2dd4bf;
     --accent-hover: #5eead4;
     --accent-foreground: #04211d;
+    --accent-soft: #0b2e2a;
+    --warn: #fcd34d;
+    --warn-soft: #451a03;
+    --danger: #fca5a5;
+    --danger-hover: #f87171;
+    --danger-soft: #450a0a;
+    --danger-foreground: #450a0a;
+    --success: #4ade80;
+    --success-hover: #86efac;
+    --success-soft: #052e16;
+    --success-foreground: #052e16;
+    --info: #7dd3fc;
+    --info-soft: #082f49;
+    --lift: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
     color-scheme: dark;
   }
 }
@@ -52,10 +101,11 @@ html {
   scroll-padding-top: 5rem;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   html {
-    /* Same for the fixed mobile bottom nav. */
-    scroll-padding-bottom: 5.5rem;
+    /* Dock + the stuck composer/review bar stack above it, so focused
+       elements scroll clear of both. */
+    scroll-padding-bottom: 11rem;
   }
 }
 
@@ -75,8 +125,39 @@ h2 {
 }
 
 ::selection {
-  background: #99f6e4;
-  color: #04211d;
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+/* Palette-tinted, unobtrusive scrollbars (browser default avoided). */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* One authored entrance for chat messages: a short rise + fade from the
+   visible default (exponential ease-out). The reduced-motion block below
+   neutralizes it. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Visible keyboard focus on every interactive element (Web Guidelines). */

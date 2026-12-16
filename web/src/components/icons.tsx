@@ -109,10 +109,38 @@ export function BackIcon({ className }: IconProps) {
   );
 }
 
+export function ClipboardIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4.5V3h6v1.5" />
+      <path d="M9 11h6M9 15h4" />
+    </Base>
+  );
+}
+
 export function CheckIcon({ className }: IconProps) {
   return (
     <Base className={className}>
       <path d="M4.5 12.5 10 18 19.5 6.5" />
+    </Base>
+  );
+}
+
+/** ChatGPT-style send: arrow up inside the composer's round button. */
+export function SendIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+    </Base>
+  );
+}
+
+/** Attachment: paperclip for picking an image/audio file from the composer. */
+export function AttachIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M20 11.5 12.5 19a5 5 0 0 1-7-7L13 4.5a3.5 3.5 0 0 1 5 5L10.5 17a2 2 0 0 1-3-3L14 7.5" />
     </Base>
   );
 }

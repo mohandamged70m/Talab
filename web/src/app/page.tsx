@@ -13,11 +13,7 @@ import {
   OrdersIcon,
   SummaryIcon,
 } from "@/components/icons";
-
-const primaryCta =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-8 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none";
-const secondaryCta =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-accent px-8 text-lg font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none";
+import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui";
 
 function LogoMark() {
   return (
@@ -25,29 +21,20 @@ function LogoMark() {
       aria-hidden="true"
       className="grid size-16 place-items-center rounded-2xl bg-accent text-accent-foreground"
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="size-9"
-      >
-        <path d="M4.5 12.5 10 18 19.5 6.5" />
-      </svg>
+      <CheckIcon className="size-9" />
     </span>
   );
 }
 
 export default async function Home() {
-  const t = getDictionary(await getLocale());
+  const locale = await getLocale();
+  const t = getDictionary(locale);
   return (
     <Suspense
       fallback={
         <main
           aria-busy="true"
-          className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-8 sm:p-8\"
+          className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-8 sm:p-8"
         >
           <p className="sr-only" role="status">
             {t.loading}
@@ -60,13 +47,12 @@ export default async function Home() {
         </main>
       }
     >
-      <HomeInner />
+      <HomeInner locale={locale} />
     </Suspense>
   );
 }
 
-async function HomeInner() {
-  const locale = await getLocale();
+async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLocale>> }) {
   const t = getDictionary(locale);
   const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const supabaseConfigured = isSupabaseConfigured();
@@ -86,7 +72,7 @@ async function HomeInner() {
 
   if (needsSetup) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-6 p-8 text-center">
+      <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-6 p-8 text-center lg:min-h-dvh">
         <LogoMark />
         <div>
           <h1 className="text-4xl font-bold">{t.brand}</h1>
@@ -102,7 +88,7 @@ async function HomeInner() {
 
   if (clerkConfigured && supabaseConfigured && !signedOut) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6\">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
         <div>
           <h1 className="text-[28px] font-bold sm:text-3xl">{t.brand}</h1>
           <p className="mt-1 text-muted-foreground">{t.home.dashboardSubtitle}</p>
@@ -110,9 +96,14 @@ async function HomeInner() {
 
         <Link
           href="/capture"
-          className="flex min-h-16 items-center gap-3 rounded-2xl bg-accent p-5 text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+          className="flex min-h-16 items-center gap-3 rounded-2xl bg-accent p-5 text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
-          <CaptureIcon className="size-7 shrink-0" />
+          <span
+            aria-hidden="true"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-foreground/15"
+          >
+            <CaptureIcon className="size-6" />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block text-lg font-bold">{t.home.captureCta}</span>
             <span className="block text-sm opacity-90">{t.home.captureHint}</span>
@@ -120,21 +111,27 @@ async function HomeInner() {
           <ForwardIcon className="size-6 shrink-0" />
         </Link>
 
-        <nav aria-label={t.home.sectionsAria} className="grid grid-cols-2 gap-3">
+        <nav
+          aria-label={t.home.sectionsAria}
+          className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
+        >
           {dashboardLinks.map(({ href, Icon, label, hint }) => (
             <Link
               key={href}
               href={href}
-              className="flex min-h-24 flex-col gap-2 rounded-2xl border border-border bg-card p-4 transition-colors duration-150 hover:border-accent motion-reduce:transition-none"
+              className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/50 motion-reduce:transition-none"
             >
               <span
                 aria-hidden="true"
-                className="grid size-10 place-items-center rounded-full bg-muted text-accent"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
               >
-                <Icon className="size-6" />
+                <Icon className="size-5" />
               </span>
-              <span className="font-bold">{label}</span>
-              <span className="text-sm leading-6 text-muted-foreground">{hint}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold">{label}</span>
+                <span className="block truncate text-sm text-muted-foreground">{hint}</span>
+              </span>
+              <ForwardIcon className="size-5 shrink-0 text-muted-foreground" />
             </Link>
           ))}
         </nav>
@@ -148,7 +145,7 @@ async function HomeInner() {
   ];
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-8 p-8 text-center">
+    <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-8 p-8 text-center lg:min-h-dvh">
       <div className="flex flex-col items-center gap-5">
         <LogoMark />
         <div>

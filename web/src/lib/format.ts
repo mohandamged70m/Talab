@@ -2,7 +2,7 @@ import type { Locale } from "./i18n";
 
 // Local copy (type-only import above): keeps this module importable from
 // any component without pulling i18n.ts's server-only code along.
-function intlLocale(locale: Locale): string {
+export function intlLocale(locale: Locale): string {
   return locale === "ar" ? "ar-EG-u-nu-latn" : "en-US";
 }
 

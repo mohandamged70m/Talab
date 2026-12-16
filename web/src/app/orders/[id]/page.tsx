@@ -9,11 +9,11 @@ import { formatDateTime } from "@/lib/dates";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import { BackIcon } from "@/components/icons";
 import PageSkeleton from "@/components/PageSkeleton";
+import StatusPill from "@/components/StatusPill";
+import { accentLinkCls, whatsappCtaCls } from "@/components/ui";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
-
-const backLinkCls =
-  "inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline underline-offset-4";
+const backLinkCls = accentLinkCls;
 
 async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }> }) {
   const [locale, session] = [await getLocale(), await requireBusinessPage()];
@@ -63,26 +63,52 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
   const statusLabel = STATUS_LABELS[order.status as string] ?? (order.status as string);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:p-6\">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:p-6">
       <Link href="/orders" className={backLinkCls}>
         <BackIcon className="size-5" />
         {d.backToOrders}
       </Link>
-      <h1 className="break-words text-[28px] font-bold sm:text-3xl">{customer?.name ?? t.unnamedCustomer}</h1>
-      <p>
-        {d.status}: <span className="font-semibold">{statusLabel}</span>
-      </p>
-      {customer?.phone_e164 && (
-        <p dir="ltr" className="text-start tabular-nums">
-          {customer.phone_e164}
-        </p>
-      )}
-      {typeof order.address === "string" && order.address && <p>{d.address}: {order.address}</p>}
-      {typeof order.payment_method === "string" && order.payment_method && <p>{d.payment}: {order.payment_method}</p>}
-      {typeof order.notes === "string" && order.notes && <p>{d.notes}: {order.notes}</p>}
-      {typeof order.total === "number" && (
-        <p className="tabular-nums">{d.total}: {formatMoneyEGP(order.total, locale)}</p>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="min-w-0 break-words text-[28px] font-bold sm:text-3xl">
+          {customer?.name ?? t.unnamedCustomer}
+        </h1>
+        <StatusPill status={order.status as OrderStatus} label={statusLabel} />
+      </div>
+
+      <section
+        className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
+      >
+        {customer?.phone_e164 && (
+          <p className="flex items-center justify-between gap-3 px-4 py-3">
+            <span className="text-sm font-semibold text-muted-foreground">{t.customers.customerAria}</span>
+            <span dir="ltr" className="tabular-nums font-medium">{customer.phone_e164}</span>
+          </p>
+        )}
+        {typeof order.address === "string" && order.address && (
+          <p className="flex items-start justify-between gap-3 px-4 py-3">
+            <span className="shrink-0 text-sm font-semibold text-muted-foreground">{d.address}</span>
+            <span className="text-end">{order.address}</span>
+          </p>
+        )}
+        {typeof order.payment_method === "string" && order.payment_method && (
+          <p className="flex items-start justify-between gap-3 px-4 py-3">
+            <span className="shrink-0 text-sm font-semibold text-muted-foreground">{d.payment}</span>
+            <span className="text-end">{order.payment_method}</span>
+          </p>
+        )}
+        {typeof order.notes === "string" && order.notes && (
+          <p className="flex items-start justify-between gap-3 px-4 py-3">
+            <span className="shrink-0 text-sm font-semibold text-muted-foreground">{d.notes}</span>
+            <span className="text-end">{order.notes}</span>
+          </p>
+        )}
+        {typeof order.total === "number" && (
+          <p className="flex items-center justify-between gap-3 px-4 py-3">
+            <span className="text-sm font-semibold text-muted-foreground">{d.total}</span>
+            <span className="text-lg font-bold tabular-nums text-accent">{formatMoneyEGP(order.total, locale)}</span>
+          </p>
+        )}
+      </section>
 
       <section aria-labelledby="order-items-heading">
         <h2 id="order-items-heading" className="mb-2 text-xl font-bold">
@@ -91,11 +117,16 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
         {items.length === 0 ? (
           <p className="text-muted-foreground">{d.noItems}</p>
         ) : (
-          <ul>
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {items.map((i, idx) => (
-              <li key={idx}>
-                {i.name} × <span className="tabular-nums">{formatCount(i.quantity ?? 1, locale)}</span>
-                {i.variant ? ` (${i.variant})` : ""}
+              <li key={idx} className="flex items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium" title={i.name}>{i.name}</span>
+                  {i.variant && <span className="block text-sm text-muted-foreground">{i.variant}</span>}
+                </span>
+                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-sm font-bold tabular-nums text-accent">
+                  ×<span className="sr-only"> </span>{formatCount(i.quantity ?? 1, locale)}
+                </span>
               </li>
             ))}
           </ul>
@@ -103,15 +134,16 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <TransitionButtons orderId={order.id as string} allowedNext={STATUS_FLOW[order.status as OrderStatus]} locale={locale} t={t} />
+        <TransitionButtons
+          orderId={order.id as string}
+          allowedNext={STATUS_FLOW[order.status as OrderStatus] ?? []}
+          locale={locale}
+          t={{ transition: t.transition, connectionError: t.connectionError }}
+        />
         {waLink && (
-          <a
-            href={waLink}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center rounded-full bg-green-700 px-4 py-2 font-semibold text-white transition-colors duration-150 hover:bg-green-800 motion-reduce:transition-none"
-          >
+          <a href={waLink} target="_blank" rel="noreferrer" className={whatsappCtaCls}>
             {d.whatsappSend}
+            <span className="sr-only"> ({t.opensInNewTab})</span>
           </a>
         )}
       </div>
@@ -123,15 +155,21 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
         {events.length === 0 ? (
           <p className="text-muted-foreground">{d.noEvents}</p>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ol className="relative ms-2 flex flex-col gap-4 border-s border-border ps-5">
             {events.map((e, idx) => (
-              <li key={idx}>
-                {e.from_status ? `${STATUS_LABELS[e.from_status] ?? e.from_status} ${t.statusFlowArrow} ` : ""}
-                {STATUS_LABELS[e.to_status] ?? e.to_status}
-                <span className="text-muted-foreground"> — {formatDateTime(e.created_at, locale)}</span>
+              <li key={idx} className="relative">
+                <span
+                  aria-hidden="true"
+                  className="absolute -start-[1.7rem] top-1.5 size-3 rounded-full border-2 border-background bg-accent"
+                />
+                <p className="font-semibold">
+                  {e.from_status ? `${STATUS_LABELS[e.from_status] ?? e.from_status} ${t.statusFlowArrow} ` : ""}
+                  {STATUS_LABELS[e.to_status] ?? e.to_status}
+                </p>
+                <p className="text-sm tabular-nums text-muted-foreground">{formatDateTime(e.created_at, locale)}</p>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
       </section>
     </main>
@@ -140,7 +178,7 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
 
 export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<PageSkeleton variant="detail" />}>
+    <Suspense fallback={<PageSkeleton variant="detail" narrow />}>
       <OrderDetailPageInner params={params} />
     </Suspense>
   );

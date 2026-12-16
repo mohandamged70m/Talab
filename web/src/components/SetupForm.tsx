@@ -4,8 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
+import { errorNoticeCls, primaryCtaCls } from "./ui";
 
-export default function SetupForm({ locale, t }: { locale: Locale; t: Dictionary }) {
+export default function SetupForm({
+  locale,
+  t,
+}: {
+  locale: Locale;
+  t: Pick<Dictionary, "setupForm" | "connectionError">;
+}) {
   const c = t.setupForm;
   const router = useRouter();
   const [name, setName] = useState("");
@@ -66,27 +73,19 @@ export default function SetupForm({ locale, t }: { locale: Locale; t: Dictionary
           placeholder={c.placeholder}
           autoComplete="organization"
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : "business-name-hint"}
-          className="w-full rounded-xl border border-border bg-card p-3 text-lg font-normal"
+          aria-describedby={error ? `business-name-hint ${errorId}` : "business-name-hint"}
+          className="w-full rounded-xl border border-border bg-card p-3 text-lg font-normal transition-colors duration-150 focus:border-accent"
         />
       </label>
       <p id="business-name-hint" className="text-sm text-muted-foreground">
         {c.hint}
       </p>
       {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
-        >
+        <p id={errorId} role="alert" className={errorNoticeCls}>
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50 motion-reduce:transition-none"
-      >
+      <button type="submit" disabled={busy} className={`${primaryCtaCls} disabled:opacity-50`}>
         {busy ? c.creating : c.create}
       </button>
     </form>

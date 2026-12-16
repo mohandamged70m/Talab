@@ -5,6 +5,8 @@ import { createServiceClient } from "@/lib/supabase";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount } from "@/lib/format";
 import PageSkeleton from "@/components/PageSkeleton";
+import EmptyState, { EmptyIcon } from "@/components/EmptyState";
+import { DraftIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 
@@ -34,32 +36,34 @@ async function InboxPageInner() {
   const drafts = (data ?? []) as unknown as DraftRow[];
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6\">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
       <h1 className="text-[28px] font-bold sm:text-3xl">{t.inbox.title}</h1>
 
       {drafts.length === 0 ? (
-        <div className="flex flex-col items-start gap-4">
-          <p className="text-lg text-muted-foreground">{t.inbox.empty}</p>
-          <Link
-            href="/capture"
-            className="inline-flex min-h-12 items-center rounded-full bg-accent px-8 py-3 text-lg font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
-          >
-            {t.inbox.captureNew}
-          </Link>
-        </div>
+        <EmptyState
+          icon={
+            <EmptyIcon>
+              <DraftIcon className="size-6" />
+            </EmptyIcon>
+          }
+          text={t.inbox.empty}
+          href="/capture"
+          cta={t.inbox.captureNew}
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {drafts.map((d) => (
             <Link
               key={d.id}
               href={`/inbox/${d.id}/review`}
-              className="rounded-2xl border border-border bg-card p-4 transition-colors duration-150 hover:border-accent motion-reduce:transition-none"
+              className="rounded-2xl border border-border bg-card p-4 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="rounded-full bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-sm font-bold text-accent">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
                   {SOURCE_LABELS[d.source] ?? d.source}
                 </span>
-                <span className="text-sm text-muted-foreground">{formatDateTime(d.created_at, locale)}</span>
+                <span className="text-sm tabular-nums text-muted-foreground">{formatDateTime(d.created_at, locale)}</span>
               </div>
               {d.raw_text ? (
                 <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words">{d.raw_text}</p>
@@ -70,8 +74,9 @@ async function InboxPageInner() {
                     ` — ${formatCount(d.ai_result?.draft?.items?.length ?? 0, locale)} ${t.inbox.extractedSuffix}`}
                 </p>
               )}
-              <span className="mt-2 inline-block font-semibold text-accent underline underline-offset-4">
+              <span className="mt-3 inline-flex items-center gap-1 font-bold text-accent">
                 {t.inbox.reviewAndConfirm}
+                <ForwardIcon className="size-4" />
               </span>
             </Link>
           ))}
