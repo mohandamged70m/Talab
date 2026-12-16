@@ -17,13 +17,53 @@ const arabic = Noto_Kufi_Arabic({
   subsets: ["arabic", "latin"],
 });
 
+function siteUrl(): URL {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL || "https://talab.app";
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL("https://talab.app");
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = getDictionary(locale);
+  const title = locale === "ar" ? "طلب | Talab" : "Talab | طلب";
+  const ogLocale = locale === "ar" ? "ar_EG" : "en_US";
+  const ogImage = {
+    url: "/icon-512.png",
+    width: 512,
+    height: 512,
+    alt: locale === "ar" ? "طلب — Talab" : "Talab — طلب",
+  };
   return {
-    title: locale === "ar" ? "طلب | Talab" : "Talab | طلب",
+    metadataBase: siteUrl(),
+    applicationName: "Talab",
+    title,
     description: t.meta.description,
+    manifest: "/manifest.webmanifest",
     icons: { apple: "/apple-touch-icon.png", icon: "/icon-192.png" },
+    appleWebApp: {
+      capable: true,
+      title: locale === "ar" ? "طلب" : "Talab",
+      statusBarStyle: "default",
+    },
+    openGraph: {
+      type: "website",
+      siteName: "Talab",
+      locale: ogLocale,
+      alternateLocale: locale === "ar" ? ["en_US"] : ["ar_EG"],
+      title,
+      description: t.meta.description,
+      images: [ogImage],
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description: t.meta.description,
+      images: ["/icon-512.png"],
+    },
   };
 }
 
