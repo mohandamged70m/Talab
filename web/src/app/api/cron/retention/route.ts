@@ -27,21 +27,34 @@ export async function GET(req: Request) {
   }
 
   const supabase = createServiceClient();
-  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const confirmedCutoff = new Date(Date.now() - 7 * DAY_MS).toISOString();
+  const unconfirmedCutoff = new Date(Date.now() - 30 * DAY_MS).toISOString();
 
-  const { data: due, error } = await supabase
-    .from("inbox_items")
-    .select("id, media_path")
-    .eq("status", "confirmed")
-    .lt("confirmed_at", cutoff)
-    .not("media_path", "is", null)
-    .limit(500);
+  const [confirmedRes, unconfirmedRes] = await Promise.all([
+    supabase
+      .from("inbox_items")
+      .select("id, media_path")
+      .eq("status", "confirmed")
+      .lt("confirmed_at", confirmedCutoff)
+      .not("media_path", "is", null)
+      .limit(500),
+    supabase
+      .from("inbox_items")
+      .select("id, media_path")
+      .in("status", ["draft", "discarded"])
+      .lt("created_at", unconfirmedCutoff)
+      .not("media_path", "is", null)
+      .limit(500),
+  ]);
+  const error = confirmedRes.error ?? unconfirmedRes.error;
   if (error) {
     console.error("retention query failed", error);
     return NextResponse.json({ error: "retention_failed" }, { status: 500 });
   }
 
-  const paths = (due ?? []).map((r) => r.media_path as string).filter(Boolean);
+  const due = [...(confirmedRes.data ?? []), ...(unconfirmedRes.data ?? [])];
+  const paths = due.map((r) => r.media_path as string).filter(Boolean);
   let deleted = 0;
   if (paths.length > 0) {
     const { error: sErr } = await supabase.storage.from("inbox-media").remove(paths);
@@ -52,7 +65,7 @@ export async function GET(req: Request) {
     const { error: uErr } = await supabase
       .from("inbox_items")
       .update({ media_path: null })
-      .in("id", (due ?? []).map((r) => r.id));
+      .in("id", due.map((r) => r.id));
     if (uErr) {
       console.error("retention update failed", uErr);
       return NextResponse.json({ error: "retention_failed" }, { status: 500 });
