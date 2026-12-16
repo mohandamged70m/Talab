@@ -40,15 +40,31 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
     );
   }
 
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("id, status, total, created_at, items:order_items(name, quantity)")
-    .eq("business_id", session.businessId)
-    .eq("customer_id", id)
-    .order("created_at", { ascending: false });
-
-  const list = orders ?? [];
-  const spent = list.reduce((s, o) => s + (typeof o.total === "number" ? o.total : 0), 0);
+  const PAGE = 500;
+  const list: Array<{
+    id: string;
+    status: string;
+    total: number | null;
+    created_at: string;
+    items: Array<{ name: string; quantity: number | null }> | null;
+  }> = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data: orders } = await supabase
+      .from("orders")
+      .select("id, status, total, created_at, items:order_items(name, quantity)")
+      .eq("business_id", session.businessId)
+      .eq("customer_id", id)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    const rows = (orders ?? []) as unknown as typeof list;
+    list.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  const spent = list.reduce(
+    (s, o) => s + (o.status !== "cancelled" && typeof o.total === "number" ? o.total : 0),
+    0,
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:p-6">

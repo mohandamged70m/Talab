@@ -32,19 +32,26 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "customers_failed" }, { status: 500 });
   }
 
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("customer_id, total")
-    .eq("business_id", session.businessId)
-    .not("customer_id", "is", null);
-
   const byCustomer = new Map<string, { count: number; spent: number }>();
-  for (const o of orders ?? []) {
-    const key = o.customer_id as string;
-    const agg = byCustomer.get(key) ?? { count: 0, spent: 0 };
-    agg.count += 1;
-    agg.spent += typeof o.total === "number" ? o.total : 0;
-    byCustomer.set(key, agg);
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data: orders } = await supabase
+      .from("orders")
+      .select("customer_id, total")
+      .eq("business_id", session.businessId)
+      .neq("status", "cancelled")
+      .not("customer_id", "is", null)
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    const rows = orders ?? [];
+    for (const o of rows) {
+      const key = o.customer_id as string;
+      const agg = byCustomer.get(key) ?? { count: 0, spent: 0 };
+      agg.count += 1;
+      agg.spent += typeof o.total === "number" ? o.total : 0;
+      byCustomer.set(key, agg);
+    }
+    if (rows.length < PAGE) break;
   }
 
   return NextResponse.json({

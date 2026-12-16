@@ -46,6 +46,7 @@ async function CustomersPageInner({
       .from("orders")
       .select("customer_id, total")
       .eq("business_id", session.businessId)
+      .neq("status", "cancelled")
       .not("customer_id", "is", null)
       .order("id", { ascending: true })
       .range(from, from + PAGE - 1);
