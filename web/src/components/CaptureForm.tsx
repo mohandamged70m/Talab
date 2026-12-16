@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * Capture composer (rebuilt): one input mode at a time behind a segmented
- * control — paste text, upload a screenshot, or record/upload voice —
- * with the primary action pinned in a sticky thumb-reach bar. Files are
- * confirmed (preview + name + size) before anything is uploaded.
+ * Capture composer: one input mode at a time behind a segmented control —
+ * paste text, upload a screenshot, or record/upload voice — with the
+ * primary action pinned above the mobile dock. Files are previewed
+ * (name + size, or image/audio player) before anything is uploaded.
+ * Images and audio can also be pasted or dropped anywhere on the page.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -20,9 +21,35 @@ import {
   MicIcon,
   MissingIcon,
   OrdersIcon,
+  SampleIcon,
   SendIcon,
 } from "./icons";
 import { errorNoticeCls, warnNoticeCls } from "./ui";
+
+/** Stable subscribe for the recorder-support feature probe. */
+const noopSubscribe = () => () => {};
+const getRecSupported = () =>
+  typeof window !== "undefined" &&
+  "MediaRecorder" in window &&
+  Boolean(navigator.mediaDevices?.getUserMedia);
+const getServerFalse = () => false;
+
+/** Max rendered height of the growing textarea (matches max-h-44). */
+const TEXTAREA_MAX_PX = 176;
+
+/** First image/audio file carried by a clipboard payload, if any. */
+function clipboardMediaFile(data: DataTransfer | null): File | null {
+  if (!data) return null;
+  for (const file of Array.from(data.files ?? [])) {
+    if (mediaKindOf(file.type)) return file;
+  }
+  for (const entry of Array.from(data.items ?? [])) {
+    if (entry.kind !== "file") continue;
+    const file = entry.getAsFile();
+    if (file && mediaKindOf(file.type)) return file;
+  }
+  return null;
+}
 
 interface IngestResponse {
   inboxItemId?: string;
@@ -103,17 +130,14 @@ export default function CaptureForm({
   const [error, setError] = useState<string | null>(null);
   const [imageSel, setImageSel] = useState<SelectedFile | null>(null);
   const [audioSel, setAudioSel] = useState<SelectedFile | null>(null);
-  const [dragOver, setDragOver] = useState<Mode | null>(null);
+  const [dragOver, setDragOver] = useState(false);
 
   // Voice recorder state. Support is read via useSyncExternalStore so the
   // server render (false) and first client render agree, then it flips.
   const recSupported = useSyncExternalStore(
-    () => () => {},
-    () =>
-      typeof window !== "undefined" &&
-      "MediaRecorder" in window &&
-      Boolean(navigator.mediaDevices?.getUserMedia),
-    () => false,
+    noopSubscribe,
+    getRecSupported,
+    getServerFalse,
   );
   const [recording, setRecording] = useState(false);
   const recRef = useRef<{
@@ -123,6 +147,9 @@ export default function CaptureForm({
   }>({ stream: null, recorder: null, chunks: [] });
 
   const textRef = useRef<HTMLTextAreaElement | null>(null);
+  // Guards against a fast double tap / double Enter firing two ingests
+  // (each one calls the AI extractor).
+  const inflightRef = useRef(false);
 
   // ChatGPT habit, tuned for phones: focus the composer on desktop
   // (fine pointer) but never pop the keyboard unasked on touch.
@@ -131,17 +158,15 @@ export default function CaptureForm({
   }, []);
 
   // Grow the textarea with the pasted chat (up to the CSS max-height,
-  // then it scrolls). Gated on line count so ordinary keystrokes do
-  // not force a write→read→write reflow.
-  const lastLinesRef = useRef(-1);
+  // then it scrolls). Measures wrapped lines too, unlike a line counter.
   useEffect(() => {
+    if (mode !== "text") return;
     const el = textRef.current;
     if (!el) return;
-    const lines = text.split("\n").length;
-    if (lines === lastLinesRef.current) return;
-    lastLinesRef.current = lines;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    const next = Math.min(el.scrollHeight, TEXTAREA_MAX_PX);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > TEXTAREA_MAX_PX ? "auto" : "hidden";
   }, [text, mode]);
 
   // Revoke preview URLs on unmount (latest selections via ref, so the
@@ -210,6 +235,8 @@ export default function CaptureForm({
   }
 
   async function uploadFile(file: File) {
+    if (inflightRef.current) return;
+    inflightRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -225,16 +252,19 @@ export default function CaptureForm({
     } catch {
       setError(t.connectionError);
     } finally {
+      inflightRef.current = false;
       setBusy(false);
     }
   }
 
   async function submitText() {
+    if (inflightRef.current) return;
     if (!text.trim()) {
       setError(localizedError("text_required", undefined, locale));
       document.getElementById("order-text")?.focus();
       return;
     }
+    inflightRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -254,6 +284,7 @@ export default function CaptureForm({
       setError(t.connectionError);
       document.getElementById("order-text")?.focus();
     } finally {
+      inflightRef.current = false;
       setBusy(false);
     }
   }
@@ -283,17 +314,58 @@ export default function CaptureForm({
     setError(null);
   }
 
-  function onDrop(e: React.DragEvent, kind: "image" | "audio") {
-    e.preventDefault();
-    setDragOver(null);
+  /** Put a media file into the matching mode (from picker, paste or drop). */
+  function acceptMedia(file: File) {
+    const kind = mediaKindOf(file.type);
+    if (!kind) {
+      setError(localizedError("unsupported_media_type", undefined, locale));
+      return;
+    }
+    if (mode !== kind) switchMode(kind);
+    pick(kind, file);
+  }
+
+  // Copying a screenshot and pasting it into the composer should capture
+  // it as an image, not look like a no-op. Text pastes behave as usual.
+  function onTextPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     if (busy) return;
-    pick(kind, e.dataTransfer.files?.[0] ?? null);
+    const file = clipboardMediaFile(e.clipboardData);
+    if (!file) return;
+    e.preventDefault();
+    acceptMedia(file);
+  }
+
+  // Drag & drop works anywhere over the capture column — not just the
+  // drop zone — so dropping a screenshot into the text composer just works.
+  function hasFiles(e: React.DragEvent) {
+    return Array.from(e.dataTransfer.types ?? []).includes("Files");
+  }
+
+  function onDragOverRoot(e: React.DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (!busy) setDragOver(true);
+  }
+
+  function onDragLeaveRoot(e: React.DragEvent) {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setDragOver(false);
+  }
+
+  function onDropRoot(e: React.DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    setDragOver(false);
+    if (busy) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) acceptMedia(file);
   }
 
   async function startRecording() {
     setError(null);
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       recRef.current = { stream, recorder, chunks: [] };
       recorder.ondataavailable = (e) => {
@@ -306,11 +378,17 @@ export default function CaptureForm({
         const type = r?.mimeType || "audio/webm";
         const ext = type.split("/")[1]?.split(";")[0] || "webm";
         const blob = new Blob(chunks, { type });
+        if (blob.size === 0) {
+          // Stopped before any audio arrived — don't queue an empty file.
+          setError(c.recordingFailed);
+          return;
+        }
         pick("audio", new File([blob], `voice-note.${ext}`, { type }));
       };
       recorder.start();
       setRecording(true);
     } catch {
+      stream?.getTracks().forEach((tr) => tr.stop());
       setError(c.recordingFailed);
     }
   }
@@ -322,7 +400,11 @@ export default function CaptureForm({
   }
 
   const errorId = error ? "capture-error" : undefined;
-  const steps = [c.stepCapture, c.stepExtract, c.stepReview];
+  const steps = [
+    { label: c.stepCapture, short: c.stepCaptureShort },
+    { label: c.stepExtract, short: c.stepExtractShort },
+    { label: c.stepReview, short: c.stepReviewShort },
+  ];
   const modes: Array<{ id: Mode; label: string; Icon: typeof CameraIcon }> = [
     { id: "text", label: c.modeText, Icon: OrdersIcon },
     { id: "image", label: c.modeImage, Icon: CameraIcon },
@@ -398,13 +480,33 @@ export default function CaptureForm({
   );
 
   const suggestionCls =
-    "inline-flex min-h-14 items-center gap-2.5 rounded-2xl border border-border bg-card px-4 text-start font-semibold text-muted-foreground transition-all duration-150 hover:border-accent hover:text-accent disabled:opacity-50 motion-reduce:transition-none";
+    "inline-flex min-h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2 text-start text-sm font-semibold leading-snug text-muted-foreground transition-all duration-150 hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 sm:min-h-14 sm:gap-2.5 sm:px-4 sm:text-base motion-reduce:transition-none motion-reduce:active:scale-100";
+
+  function trySample() {
+    if (recording) stopRecording();
+    setMode("text");
+    setError(null);
+    setText(c.sampleText);
+    // Let React commit the textarea, then put the caret at the end so the
+    // owner can tweak the sample and hit send.
+    requestAnimationFrame(() => {
+      const el = textRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div
+      className="flex min-h-0 w-full flex-1 flex-col gap-4"
+      onDragOver={onDragOverRoot}
+      onDragLeave={onDragLeaveRoot}
+      onDrop={onDropRoot}
+    >
       {/* Real sequence: capture -> extract -> review. Step 1 is current. */}
-      <ol aria-label={c.stepsAria} className="mx-auto flex w-full max-w-md items-center gap-2 text-xs sm:text-sm">
-        {steps.map((label, i) => (
+      <ol aria-label={c.stepsAria} className="mx-auto flex w-full max-w-2xl items-center gap-2 text-xs sm:text-sm">
+        {steps.map(({ label, short }, i) => (
           <li
             key={label}
             aria-current={i === 0 ? "step" : undefined}
@@ -418,7 +520,10 @@ export default function CaptureForm({
             >
               {formatCount(i + 1, locale)}
             </span>
-            <span className={`truncate ${i === 0 ? "font-bold" : "text-muted-foreground"}`}>{label}</span>
+            <span className={`truncate ${i === 0 ? "font-bold" : "text-muted-foreground"}`}>
+              <span className="md:hidden">{short}</span>
+              <span className="hidden md:inline">{label}</span>
+            </span>
             {i < steps.length - 1 && <span aria-hidden="true" className="h-px flex-1 bg-border" />}
           </li>
         ))}
@@ -432,37 +537,41 @@ export default function CaptureForm({
 
       {/* Chat thread: the Inbox Item is previewed as the owner's bubble,
           Talab answers as the assistant. A draft still goes to Review
-          before anything is saved as an Order. */}
-      <div className="flex flex-col gap-5">
+          before anything is saved as an Order. It scrolls itself when a
+          small phone / large text can't fit the thread above the composer. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
         {showEmpty && (
-          <div className="animate-rise flex flex-col items-center gap-4 px-2 py-6 text-center sm:py-10">
-            <p className="text-3xl font-bold sm:text-4xl">{c.chatGreeting}</p>
-            <p className="max-w-md leading-7 text-muted-foreground">{c.subtitle}</p>
-            <div className="grid w-full max-w-lg grid-cols-1 gap-2 min-[480px]:grid-cols-2">
-              <button type="button" className={suggestionCls} disabled={busy} onClick={() => void handlePaste()}>
-                <ClipboardIcon className="size-5" />
-                {c.paste}
-              </button>
-              <button
-                type="button"
-                className={suggestionCls}
-                disabled={busy}
-                onClick={() => {
-                  switchMode("text");
-                  setText(c.sampleText);
-                }}
-              >
-                {c.sample}
-              </button>
-              <button type="button" className={suggestionCls} disabled={busy} onClick={() => switchMode("image")}>
-                <CameraIcon className="size-5" />
-                {c.modeImage}
-              </button>
-              <button type="button" className={suggestionCls} disabled={busy} onClick={() => switchMode("audio")}>
-                <MicIcon className="size-5" />
-                {c.modeAudio}
-              </button>
-            </div>
+          <div className="animate-rise my-auto flex flex-col items-center gap-2.5 px-2 py-1 text-center sm:gap-4 sm:py-8">
+            <p
+              className={`font-bold sm:text-4xl ${
+                locale === "en" ? "text-2xl min-[380px]:text-3xl" : "text-3xl"
+              }`}
+            >
+              {c.chatGreeting}
+            </p>
+            <p className="max-w-md leading-6 text-muted-foreground sm:leading-7">{c.subtitle}</p>
+            {/* Shortcuts are text-capture aids; image/voice already have
+                their own composer zone and mode tab, so don't repeat them. */}
+            {mode === "text" && (
+              <div className="grid w-full max-w-md grid-cols-2 gap-2">
+                <button type="button" className={suggestionCls} disabled={busy} onClick={() => void handlePaste()}>
+                  <ClipboardIcon className="size-5 shrink-0" />
+                  {c.paste}
+                </button>
+                <button type="button" className={suggestionCls} disabled={busy} onClick={trySample}>
+                  <SampleIcon className="size-5 shrink-0" />
+                  {c.sample}
+                </button>
+                <button type="button" className={suggestionCls} disabled={busy} onClick={() => switchMode("image")}>
+                  <CameraIcon className="size-5 shrink-0" />
+                  {c.modeImage}
+                </button>
+                <button type="button" className={suggestionCls} disabled={busy} onClick={() => switchMode("audio")}>
+                  <MicIcon className="size-5 shrink-0" />
+                  {c.modeAudio}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -534,21 +643,24 @@ export default function CaptureForm({
           </>
         )}
 
-        {error && (
-          <p
-            id={errorId}
-            role="alert"
-            className={errorNoticeCls}
-          >
-            {error}
-          </p>
-        )}
       </div>
 
-      {/* Composer docked at the bottom, ChatGPT-style: input on top,
-          attach/mode tools and the round send button in the toolbar. */}
-      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 lg:bottom-6">
-        <div className="rounded-[26px] border border-border bg-card p-2 shadow-lift transition-colors duration-150 focus-within:border-accent sm:p-2.5">
+      {/* Errors live outside the scrolling thread so they're always visible
+          above the composer, even on a cramped screen. */}
+      {error && (
+        <p id={errorId} role="alert" className={`${errorNoticeCls} shrink-0`}>
+          {error}
+        </p>
+      )}
+
+      {/* Composer docked above the mobile dock, ChatGPT-style: input on
+          top, attach/mode tools and the round send button in the toolbar. */}
+      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 shrink-0 lg:bottom-6">
+        <div
+          className={`rounded-[26px] border bg-card p-2 shadow-lift transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 motion-reduce:transition-none sm:p-2.5 ${
+            dragOver ? "border-accent bg-accent-soft/40" : "border-border"
+          }`}
+        >
           {mode === "text" && (
             <>
               <label htmlFor="order-text" className="sr-only">
@@ -560,6 +672,7 @@ export default function CaptureForm({
                 name="order_text"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
+                onPaste={onTextPaste}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && canSubmit) {
                     e.preventDefault();
@@ -573,7 +686,7 @@ export default function CaptureForm({
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `capture-hint ${errorId}` : "capture-hint"}
                 placeholder={c.placeholder}
-                className="max-h-44 min-h-16 w-full resize-y border-0 bg-transparent p-2 text-base placeholder:text-muted-foreground sm:text-lg"
+                className="block max-h-44 min-h-16 w-full resize-none overflow-y-hidden border-0 bg-transparent p-2 text-base placeholder:text-muted-foreground focus-visible:outline-none! sm:min-h-20 sm:text-lg"
               />
             </>
           )}
@@ -600,13 +713,7 @@ export default function CaptureForm({
                 ) : (
                   <label
                     htmlFor="change-image-input"
-                    className={`${zoneCls} ${dragOver === "image" ? "border-accent bg-muted" : ""}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (!busy) setDragOver("image");
-                    }}
-                    onDragLeave={() => setDragOver(null)}
-                    onDrop={(e) => onDrop(e, "image")}
+                    className={`${zoneCls} ${dragOver ? "border-accent bg-muted" : ""}`}
                   >
                     <AttachIcon className="size-9 text-accent" />
                     <span className="text-base font-semibold sm:text-lg">{c.zoneImageTitle}</span>
@@ -664,13 +771,7 @@ export default function CaptureForm({
                 ) : (
                   <label
                     htmlFor="change-audio-input"
-                    className={`${zoneCls} ${dragOver === "audio" ? "border-accent bg-muted" : ""}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      if (!busy) setDragOver("audio");
-                    }}
-                    onDragLeave={() => setDragOver(null)}
-                    onDrop={(e) => onDrop(e, "audio")}
+                    className={`${zoneCls} ${dragOver ? "border-accent bg-muted" : ""}`}
                   >
                     <MicIcon className="size-9 text-accent" />
                     <span className="text-base font-semibold sm:text-lg">{c.zoneAudioTitle}</span>
@@ -713,7 +814,7 @@ export default function CaptureForm({
                     title={label}
                     className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-bold transition-colors duration-150 motion-reduce:transition-none disabled:opacity-50 sm:px-3 ${
                       active
-                        ? "bg-muted text-accent"
+                        ? "bg-accent-soft text-accent"
                         : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     }`}
                   >

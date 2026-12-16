@@ -23,7 +23,7 @@ async function ShareTargetPageInner({
   const initialText = [title, text, url].filter(Boolean).join("\n");
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:p-6">
+    <main className="mx-auto flex h-[calc(100dvh_-_3.5625rem_-_env(safe-area-inset-top)_-_5.5rem_-_env(safe-area-inset-bottom))] min-h-0 w-full max-w-2xl flex-col gap-5 px-4 pt-6 sm:px-6 sm:pt-6 lg:h-dvh lg:p-6">
       <h1 className="text-[28px] font-bold sm:text-3xl">{t.shareTarget.title}</h1>
       <CaptureForm
         initialText={initialText}

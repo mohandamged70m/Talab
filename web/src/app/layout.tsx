@@ -113,9 +113,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </header>
       {/* Content column clears the sidebar on lg (logical ps = right in
           RTL, left in LTR) and the floating dock on mobile. */}
-      <div className="lg:ps-68">
-        {/* focus:outline-none: skip-link target only, not a tab stop */}
-        <div id="main-content" tabIndex={-1} className="pb-28 focus:outline-none lg:pb-0">
+      <div className="flex min-h-0 flex-1 flex-col lg:ps-68">
+        {/* focus:outline-none: skip-link target only, not a tab stop.
+            Bottom padding matches the floating dock + the capture
+            composer's sticky inset so the column can fill the viewport.
+            min-h-0 lets viewport-height pages (capture chat) constrain
+            themselves while ordinary pages still scroll if they overflow. */}
+        <div
+          id="main-content"
+          tabIndex={-1}
+          className="flex min-h-0 flex-1 flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] focus:outline-none lg:pb-0"
+        >
           {children}
         </div>
       </div>

@@ -11,7 +11,7 @@ async function CapturePageInner() {
   // Chat-style column: the greeting/thread live in CaptureForm; the page
   // only owns the centered reading column (the composer sticks within).
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 py-6 sm:p-6">
+    <main className="mx-auto flex h-[calc(100dvh_-_3.5625rem_-_env(safe-area-inset-top)_-_5.5rem_-_env(safe-area-inset-bottom))] min-h-0 w-full max-w-3xl flex-col gap-5 px-4 pt-6 sm:px-6 sm:pt-6 lg:h-dvh lg:p-6">
       {/* Persistent heading (the chat greeting is visual only and
           disappears once a message exists). */}
       <h1 className="sr-only">{t.nav.capture}</h1>
