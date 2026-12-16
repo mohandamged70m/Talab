@@ -7,12 +7,7 @@ import PageSkeleton from "@/components/PageSkeleton";
 import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { CustomersIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
-
-/** Strip PostgREST filter syntax from user search text before it is
- *  interpolated into .or() — a comma/paren would otherwise alter the filter. */
-function escapeOrFilter(q: string): string {
-  return q.replace(/[%_,()]/g, " ").trim();
-}
+import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
 
 async function CustomersPageInner({
   searchParams,
@@ -33,8 +28,12 @@ async function CustomersPageInner({
     .eq("business_id", session.businessId)
     .order("created_at", { ascending: false })
     .limit(200);
-  const safeQ = q ? escapeOrFilter(q) : "";
-  if (safeQ) query = query.or(`name.ilike.%${safeQ}%,phone_e164.ilike.%${safeQ}%`);
+  const nameNeedle = escapeSearchTerm(q ?? "");
+  const digits = phoneSearchDigits(q ?? "");
+  const orTerms: string[] = [];
+  if (nameNeedle) orTerms.push(`name.ilike.%${nameNeedle}%`);
+  if (digits) orTerms.push(`phone_e164.ilike.%${digits}%`);
+  if (orTerms.length > 0) query = query.or(orTerms.join(","));
   const { data: customers } = await query;
 
   // Aggregate in pages: PostgREST caps a single response (~1000 rows),

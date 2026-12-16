@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionBusiness } from "@/lib/session";
 import { createServiceClient } from "@/lib/supabase";
-import { escapeSearchTerm } from "@/lib/phone";
+import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
 
 /** GET /api/customers?q= — list with order count + total spent (ticket 05). */
 export async function GET(req: Request) {
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     .limit(200);
   const needle = escapeSearchTerm(q);
   if (needle) {
-    const digits = needle.replace(/[^\d]/g, "");
+    const digits = phoneSearchDigits(needle);
     const terms = [`name.ilike.%${needle}%`];
     if (digits) terms.push(`phone_e164.ilike.%${digits}%`);
     query = query.or(terms.join(","));

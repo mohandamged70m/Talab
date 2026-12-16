@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { normalizePhoneE164 } from "@/lib/phone";
+import { normalizePhoneE164, toWesternDigits } from "@/lib/phone";
 import { MissingIcon } from "./icons";
 import { errorNoticeCls, primaryCtaCls, warnNoticeCls } from "./ui";
 
@@ -81,6 +81,7 @@ export default function ReviewForm({
 
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     setFieldErrors({});
     // Client-side checks first: Arabic reasons beat a cryptic server 400.
@@ -102,7 +103,8 @@ export default function ReviewForm({
       return;
     }
     setBadQtyIndex(null);
-    const totalNum = total.trim() ? Number(total) : null;
+    const totalRaw = total.trim() ? (toWesternDigits(total.trim()) ?? "").replace(/[٫]/g, ".") : "";
+    const totalNum = totalRaw ? Number(totalRaw) : null;
     if (totalNum != null && (!Number.isFinite(totalNum) || totalNum < 0)) {
       failField("total", c.totalInvalid, "total");
       return;
