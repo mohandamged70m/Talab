@@ -49,7 +49,17 @@ export async function ingest(
     })
     .select("id")
     .single();
-  if (error) throw new Error(`inbox create failed: ${error.message}`);
+  if (error) {
+    // Do not leave an orphaned object in Storage when the row failed.
+    if (mediaPath) {
+      try {
+        await supabase.storage.from("inbox-media").remove([mediaPath]);
+      } catch {
+        // Best-effort cleanup; the inbox row failure still surfaces.
+      }
+    }
+    throw new Error(`inbox create failed: ${error.message}`);
+  }
 
   const extraction = rateLimited
     ? { result: (await import("./extractor/core")).manualDraft(), source: "manual" as const }
@@ -60,10 +70,21 @@ export async function ingest(
   }
 
   const { draft, phoneE164, highlightedFields } = extraction.result;
-  await supabase
+  const aiResult = { draft, phoneE164, highlightedFields, extractionSource: extraction.source };
+  // Keep the extracted draft even if the first write blips; the raw input is
+  // already stored, so a persistent failure degrades to manual review rather
+  // than losing the Inbox Item.
+  const { error: aErr } = await supabase
     .from("inbox_items")
-    .update({ ai_result: { draft, phoneE164, highlightedFields, extractionSource: extraction.source } })
+    .update({ ai_result: aiResult })
     .eq("id", item.id);
+  if (aErr) {
+    const { error: retryErr } = await supabase
+      .from("inbox_items")
+      .update({ ai_result: aiResult })
+      .eq("id", item.id);
+    if (retryErr) console.error("inbox ai_result update failed", retryErr);
+  }
 
   return {
     inboxItemId: item.id as string,

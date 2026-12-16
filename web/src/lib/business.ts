@@ -45,6 +45,8 @@ export async function createBusinessForOwner(
   if (mErr) {
     // No orphan Businesses (session resolution keys off membership rows).
     await supabase.from("businesses").delete().eq("id", business.id);
+    // 23505 = a concurrent create already made this user an owner.
+    if ((mErr as { code?: string }).code === "23505") throw new Error("business_exists");
     throw new Error(`Failed to add owner membership: ${mErr.message}`);
   }
 

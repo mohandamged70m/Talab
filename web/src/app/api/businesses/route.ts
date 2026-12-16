@@ -43,6 +43,19 @@ export async function POST(req: Request) {
     const business = await createBusinessForOwner(userId, orgId ?? null, parsed.data);
     return NextResponse.json({ business }, { status: 201 });
   } catch (e) {
+    if (e instanceof Error && e.message === "business_exists") {
+      const supabaseDup = createServiceClient();
+      const { data: existingRow } = await supabaseDup
+        .from("members")
+        .select("business_id")
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle();
+      return NextResponse.json(
+        { error: "business_exists", businessId: existingRow?.business_id },
+        { status: 409 },
+      );
+    }
     console.error("business create failed", e);
     return NextResponse.json({ error: "create_failed" }, { status: 500 });
   }
