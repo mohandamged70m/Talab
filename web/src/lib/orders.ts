@@ -111,12 +111,14 @@ export async function confirmDraft(
     });
     if (eErr) throw new Error(`order_event create failed: ${eErr.message}`);
 
-    const { error: uErr } = await supabase
+    const { data: confirmed, error: uErr } = await supabase
       .from("inbox_items")
       .update({ status: "confirmed", confirmed_at: new Date().toISOString() })
       .eq("id", input.inboxItemId)
-      .eq("status", "draft");
+      .eq("status", "draft")
+      .select("id");
     if (uErr) throw new Error(`inbox confirm failed: ${uErr.message}`);
+    if (!confirmed || confirmed.length === 0) throw new Error("inbox_item_not_draft");
   } catch (e) {
     // Best-effort compensation: no half-written orders on the board, and no
     // orphan customer if this confirm was the one that created it.

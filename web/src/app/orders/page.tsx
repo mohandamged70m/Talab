@@ -62,15 +62,16 @@ async function OrdersPageInner({
     query = query.in("customer_id", ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"]);
   }
 
-  const { data } = await query;
-  const orders = (data ?? []) as unknown as OrderRow[];
-
-  const { count: staleDrafts } = await supabase
-    .from("inbox_items")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", session.businessId)
-    .eq("status", "draft");
-
+  const [ordersRes, staleRes] = await Promise.all([
+    query,
+    supabase
+      .from("inbox_items")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", session.businessId)
+      .eq("status", "draft"),
+  ]);
+  const orders = (ordersRes.data ?? []) as unknown as OrderRow[];
+  const staleDrafts = staleRes.count;
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">

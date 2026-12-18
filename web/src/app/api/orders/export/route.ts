@@ -31,44 +31,50 @@ export async function GET(req: Request) {
   }
 
   const supabase = createServiceClient();
-  let query = supabase
-    .from("orders")
-    .select(
-      "status, address, total, payment_method, notes, created_at, customer:customers(name, phone_e164), items:order_items(name, quantity, variant)",
-    )
-    .eq("business_id", session.businessId)
-    .order("created_at", { ascending: false })
-    .limit(1000);
-  if (status?.success) query = query.eq("status", status.data);
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("orders export failed", error);
-    return NextResponse.json({ error: "export_failed" }, { status: 500 });
+  // Page through all rows: PostgREST caps a single response (~1000 rows),
+  // so an export would otherwise silently drop older orders.
+  const allOrders: Array<Record<string, unknown>> = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    let query = supabase
+      .from("orders")
+      .select(
+        "status, address, total, payment_method, notes, created_at, customer:customers(name, phone_e164), items:order_items(name, quantity, variant)",
+      )
+      .eq("business_id", session.businessId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (status?.success) query = query.eq("status", status.data);
+    const { data, error } = await query;
+    if (error) {
+      console.error("orders export failed", error);
+      return NextResponse.json({ error: "export_failed" }, { status: 500 });
+    }
+    const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    allOrders.push(...rows);
+    if (rows.length < PAGE) break;
   }
 
   const header = HEADERS[locale];
   const lines = [header.map(cell).join(",")];
-  for (const o of data ?? []) {
+  for (const o of allOrders) {
     const c = (o as { customer?: { name?: string | null; phone_e164?: string | null } | null }).customer;
     const items = ((o as { items?: Array<{ name: string; quantity: number | null; variant: string | null }> }).items ?? [])
       .map((i) => `${i.name} × ${i.quantity ?? 1}${i.variant ? ` (${i.variant})` : ""}`)
       .join(locale === "ar" ? "؛ " : "; ");
-    lines.push(
-      [
-        new Date(o.created_at as string).toISOString(),
-        STATUS_LABELS[o.status as string] ?? o.status,
-        c?.name ?? "",
-        c?.phone_e164 ?? "",
-        items,
-        o.total ?? "",
-        o.address ?? "",
-        o.payment_method ?? "",
-        o.notes ?? "",
-      ]
-        .map(cell)
-        .join(","),
-    );
+    const cells: Array<string | number | null | undefined> = [
+      new Date(o.created_at as string).toISOString(),
+      STATUS_LABELS[o.status as string] ?? (o.status as string | null),
+      c?.name ?? "",
+      c?.phone_e164 ?? "",
+      items,
+      o.total as number | null,
+      o.address as string | null,
+      o.payment_method as string | null,
+      o.notes as string | null,
+    ];
+    lines.push(cells.map(cell).join(","));
   }
 
   return new NextResponse(`\uFEFF${lines.join("\r\n")}`, {
