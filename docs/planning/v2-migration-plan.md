@@ -78,7 +78,7 @@ Choose a quiet period (low order traffic) and keep it short:
 2. Take a fresh backup (or confirm PITR timestamp **immediately before** applying). Record preflight counts/totals again if any writes occurred since step 2.
 3. Apply `20261218000002_v2_sellers.sql` as a single transaction:
    - Preferred: `supabase db push` (or `supabase migration up`) from a machine with CLI.
-   - Dashboard fallback: paste the migration in the SQL editor inside `BEGIN; ... COMMIT;` so any failure rolls back all changes.
+   - Dashboard fallback: paste the whole migration in the SQL editor (it is wrapped in `BEGIN; ... COMMIT;`) so any failure rolls back all changes.
 4. Run `v2_verify.sql`; compare counts and computed revenue against the preflight snapshot. Expected live checks: 1 seller, 2 customers, 4 captures (3 confirmed / 1 pending), 3 orders, 3+ line items (possibly adjustment lines if totals did not divide evenly), 12 history rows, usage row for `2026-12`; no cross-seller rows; no null `unit_price`; no duplicate capture links; old tables absent.
 5. Run `rls_isolation.sql` in the SQL editor; expect every count = 1 for Seller A, computed total = 500 (2 × 250), cross-seller insert rejected, Seller B rows invisible = 0; the script ends with `ROLLBACK`.
 6. Regenerate types and compare/commit:

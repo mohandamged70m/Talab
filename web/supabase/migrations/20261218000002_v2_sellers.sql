@@ -14,6 +14,8 @@
 -- This migration preserves existing rows. See docs/planning/v2-migration-plan.md
 -- for preflight checks, backup, cutover, validation and rollback.
 
+begin;
+
 -- ---------------------------------------------------------------------------
 -- 0. Shared trigger helper
 -- ---------------------------------------------------------------------------
@@ -97,7 +99,7 @@ create index if not exists customers_seller_created_idx
 -- ---------------------------------------------------------------------------
 -- 3. captures (was inbox_items)
 -- ---------------------------------------------------------------------------
-alter table public.inbox_items rename to public.captures;
+alter table public.inbox_items rename to captures;
 alter table public.captures drop constraint inbox_items_business_id_fkey;
 alter table public.captures rename column business_id to seller_id;
 alter table public.captures rename column ai_result to extraction;
@@ -293,7 +295,7 @@ create unique index orders_source_capture_unique
 -- ---------------------------------------------------------------------------
 -- 6. order_status_history (was order_events)
 -- ---------------------------------------------------------------------------
-alter table public.order_events rename to public.order_status_history;
+alter table public.order_events rename to order_status_history;
 alter table public.order_status_history rename column created_at to changed_at;
 alter table public.order_status_history add column seller_id uuid;
 update public.order_status_history h
@@ -326,13 +328,13 @@ create index order_status_history_seller_changed_idx
 -- ---------------------------------------------------------------------------
 -- 7. usage_counters: seller-scoped, RPC updated
 -- ---------------------------------------------------------------------------
+drop function if exists public.increment_usage(uuid, text, integer, integer);
 alter table public.usage_counters drop constraint usage_counters_business_id_fkey;
 alter table public.usage_counters rename column business_id to seller_id;
 alter table public.usage_counters
   add constraint usage_counters_seller_id_fkey
   foreign key (seller_id) references public.sellers(id) on delete cascade;
 
-drop function if exists public.increment_usage(uuid, text, integer, integer);
 create function public.increment_usage(
   p_seller_id uuid,
   p_month text,
@@ -364,9 +366,9 @@ drop policy if exists usage_counters_member_all on public.usage_counters;
 drop policy if exists order_items_member_all on public.order_items;
 drop policy if exists order_events_member_all on public.order_status_history;
 
+drop function if exists public.my_business_ids();
 drop table public.members;
 drop table public.businesses;
-drop function if exists public.my_business_ids();
 
 create or replace function public.my_seller_id()
 returns uuid
@@ -488,3 +490,5 @@ grant select on
   public.daily_order_stats,
   public.daily_item_sales
 to anon, authenticated, service_role;
+
+commit;
