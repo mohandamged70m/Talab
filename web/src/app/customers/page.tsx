@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
 import { createServiceClient } from "@/lib/supabase";
@@ -8,6 +9,11 @@ import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { CustomersIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
 import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = getDictionary(await getLocale());
+  return { title: t.customers.title };
+}
 
 async function CustomersPageInner({
   searchParams,

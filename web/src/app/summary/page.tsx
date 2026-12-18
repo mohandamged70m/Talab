@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
 import { getDailySummary } from "@/lib/summary";
@@ -7,6 +8,11 @@ import { getDictionary, getLocale, intlLocale } from "@/lib/i18n";
 import { CaptureIcon, ForwardIcon, OrdersIcon } from "@/components/icons";
 import EmptyState from "@/components/EmptyState";
 import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = getDictionary(await getLocale());
+  return { title: t.summary.title };
+}
 
 async function SummaryPageInner() {
   const [locale, session] = [await getLocale(), await requireBusinessPage()];

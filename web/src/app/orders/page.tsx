@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import TransitionButtons from "@/components/TransitionButtons";
 import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
@@ -16,6 +17,11 @@ import { secondaryCtaCls, warnNoticeCls, whatsappCtaCls } from "@/components/ui"
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 const STATUSES: OrderStatus[] = ["new", "preparing", "shipped", "delivered", "cancelled"];
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = getDictionary(await getLocale());
+  return { title: t.orders.title };
+}
 
 interface OrderRow {
   id: string;

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
 import { createServiceClient } from "@/lib/supabase";
@@ -8,6 +9,11 @@ import PageSkeleton from "@/components/PageSkeleton";
 import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { DraftIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = getDictionary(await getLocale());
+  return { title: t.inbox.title };
+}
 
 
 interface DraftRow {

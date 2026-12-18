@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: siteUrl(),
     applicationName: "Talab",
-    title,
+    title: { default: title, template: "%s · Talab" },
     description: t.meta.description,
     manifest: "/manifest.webmanifest",
     icons: { apple: "/apple-touch-icon.png", icon: "/icon-192.png" },
