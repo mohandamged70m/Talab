@@ -51,6 +51,9 @@ async function OrdersPageInner({
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { status, q } = await searchParams;
+  const activeStatus =
+    status && STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : undefined;
+  const hasFilters = Boolean(q?.trim() || activeStatus);
   const supabase = createServiceClient();
 
   let query = supabase
@@ -61,7 +64,7 @@ async function OrdersPageInner({
     .eq("business_id", session.businessId)
     .order("created_at", { ascending: false })
     .limit(200);
-  if (status && STATUSES.includes(status as OrderStatus)) query = query.eq("status", status);
+  if (activeStatus) query = query.eq("status", activeStatus);
   if (q) {
     // Resolve matching customers first so search reaches beyond the newest 200.
     const ids = await searchCustomerIds(supabase, session.businessId, q);
@@ -83,7 +86,7 @@ async function OrdersPageInner({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold sm:text-3xl">{o.title}</h1>
         <a
-          href={`/api/orders/export${status && STATUSES.includes(status as OrderStatus) ? `?status=${status}` : ""}`}
+          href={`/api/orders/export${activeStatus ? `?status=${activeStatus}` : ""}`}
           className={secondaryCtaCls}
         >
           {o.exportCsv}
@@ -137,18 +140,30 @@ async function OrdersPageInner({
         </button>
       </form>
 
-      {orders.length === 0 && (
-        <EmptyState
-          icon={
-            <EmptyIcon>
-              <OrdersIcon className="size-6" />
-            </EmptyIcon>
-          }
-          text={o.empty}
-          href="/capture"
-          cta={o.firstOrder}
-        />
-      )}
+      {orders.length === 0 &&
+        (hasFilters ? (
+          <EmptyState
+            icon={
+              <EmptyIcon>
+                <OrdersIcon className="size-6" />
+              </EmptyIcon>
+            }
+            text={o.noResults}
+            href="/orders"
+            cta={o.clearFilters}
+          />
+        ) : (
+          <EmptyState
+            icon={
+              <EmptyIcon>
+                <OrdersIcon className="size-6" />
+              </EmptyIcon>
+            }
+            text={o.empty}
+            href="/capture"
+            cta={o.firstOrder}
+          />
+        ))}
 
       {STATUSES.filter((s) => orders.some((o) => o.status === s)).map((s) => (
         <section key={s}>

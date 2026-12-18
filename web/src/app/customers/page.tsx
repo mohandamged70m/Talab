@@ -26,6 +26,7 @@ async function CustomersPageInner({
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { q } = await searchParams;
+  const hasQuery = Boolean(q?.trim());
   const supabase = createServiceClient();
 
   let query = supabase
@@ -91,14 +92,29 @@ async function CustomersPageInner({
       </form>
 
       {(customers ?? []).length === 0 ? (
-        <EmptyState
-          icon={
-            <EmptyIcon>
-              <CustomersIcon className="size-6" />
-            </EmptyIcon>
-          }
-          text={c.empty}
-        />
+        hasQuery ? (
+          <EmptyState
+            icon={
+              <EmptyIcon>
+                <CustomersIcon className="size-6" />
+              </EmptyIcon>
+            }
+            text={c.noResults}
+            href="/customers"
+            cta={c.clearSearch}
+          />
+        ) : (
+          <EmptyState
+            icon={
+              <EmptyIcon>
+                <CustomersIcon className="size-6" />
+              </EmptyIcon>
+            }
+            text={c.empty}
+            href="/capture"
+            cta={c.emptyCta}
+          />
+        )
       ) : (
         <ul className="flex flex-col gap-3">
           {(customers ?? []).map((cust) => {
