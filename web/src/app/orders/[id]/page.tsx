@@ -80,7 +80,7 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
       >
         {customer?.phone_e164 && (
           <p className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="text-sm font-semibold text-muted-foreground">{t.customers.customerAria}</span>
+            <span className="text-sm font-semibold text-muted-foreground">{t.reviewForm.phone}</span>
             <span dir="ltr" className="tabular-nums font-medium">{customer.phone_e164}</span>
           </p>
         )}

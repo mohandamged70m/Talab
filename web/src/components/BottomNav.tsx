@@ -75,14 +75,14 @@ function DockLinks({
               href={href}
               aria-label={label}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[11px] font-semibold transition-all duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 ${
+              className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 min-[400px]:text-[11px] ${
                 active
                   ? "bg-accent text-accent-foreground shadow-lift"
                   : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               }`}
             >
               <Icon className="size-5 shrink-0" />
-              <span className="max-w-full truncate leading-none max-[399px]:hidden">{label}</span>
+              <span className="max-w-full truncate leading-none max-[359px]:hidden">{label}</span>
             </Link>
           );
         })}

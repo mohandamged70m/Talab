@@ -705,7 +705,7 @@ function pick(kind: "image" | "audio", file: File | null) {
           top, attach/mode tools and the round send button in the toolbar. */}
       <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 shrink-0 lg:bottom-6">
         <div
-          className={`rounded-[26px] border bg-card p-2 shadow-lift transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25 motion-reduce:transition-none sm:p-2.5 ${
+          className={`rounded-[26px] border bg-card p-2 shadow-lift transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/60 motion-reduce:transition-none sm:p-2.5 ${
             dragOver ? "border-accent bg-accent-soft/40" : "border-border"
           }`}
         >
@@ -754,7 +754,7 @@ function pick(kind: "image" | "audio", file: File | null) {
                     pick("image", e.target.files?.[0] ?? null);
                     e.target.value = "";
                   }}
-                  aria-label={c.uploadScreenshot}
+                  aria-label={imageSel ? c.changeFile : c.uploadScreenshot}
                 />
                 {imageSel ? (
                   fileRow(imageSel, "image", "change-image-input")
@@ -812,7 +812,7 @@ function pick(kind: "image" | "audio", file: File | null) {
                     pick("audio", e.target.files?.[0] ?? null);
                     e.target.value = "";
                   }}
-                  aria-label={c.uploadAudio}
+                  aria-label={audioSel ? c.changeFile : c.uploadAudio}
                 />
                 {audioSel ? (
                   fileRow(audioSel, "audio", "change-audio-input")
