@@ -365,6 +365,10 @@ drop policy if exists orders_member_all on public.orders;
 drop policy if exists usage_counters_member_all on public.usage_counters;
 drop policy if exists order_items_member_all on public.order_items;
 drop policy if exists order_events_member_all on public.order_status_history;
+-- businesses/members are dropped below; drop their policies first because
+-- they depend on my_business_ids() and would block dropping the function.
+drop policy if exists businesses_member_select on public.businesses;
+drop policy if exists members_select on public.members;
 
 drop function if exists public.my_business_ids();
 drop table public.members;
