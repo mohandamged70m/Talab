@@ -2,11 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import TransitionButtons from "@/components/TransitionButtons";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
-import { createServiceClient } from "@/lib/supabase";
-import { STATUS_FLOW, type OrderStatus } from "@/lib/orders";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
+import { countPendingCaptures, listOrdersBoard } from "@/lib/data/queries";
+import { STATUS_FLOW, type OrderStatus } from "@/lib/data/schemas";
 import { buildConfirmationMessage, buildWhatsAppLink } from "@/lib/notifier";
-import { searchCustomerIds } from "@/lib/customers";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import PageSkeleton from "@/components/PageSkeleton";
@@ -23,22 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.orders.title };
 }
 
-interface OrderRow {
-  id: string;
-  status: OrderStatus;
-  total: number | null;
-  address: string | null;
-  created_at: string;
-  customer: { id: string; name: string | null; phone_e164: string | null } | null;
-  items: Array<{ name: string; quantity: number | null; variant: string | null }>;
-}
-
 async function OrdersPageInner({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; date?: string }>;
 }) {
-  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const [locale, session] = [await getLocale(), await requireSellerPage()];
   const t = getDictionary(locale);
   const o = t.orders;
   const STATUS_LABELS: Record<OrderStatus, string> = {
@@ -50,37 +39,21 @@ async function OrdersPageInner({
   };
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
-  const { status, q } = await searchParams;
+  const { status, q, date } = await searchParams;
   const activeStatus =
     status && STATUSES.includes(status as OrderStatus) ? (status as OrderStatus) : undefined;
-  const hasFilters = Boolean(q?.trim() || activeStatus);
-  const supabase = createServiceClient();
+  const activeToday = date === "today";
+  const hasFilters = Boolean(q?.trim() || activeStatus || activeToday);
 
-  let query = supabase
-    .from("orders")
-    .select(
-      "id, status, total, address, created_at, customer:customers(id, name, phone_e164), items:order_items(name, quantity, variant)",
-    )
-    .eq("business_id", session.businessId)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (activeStatus) query = query.eq("status", activeStatus);
-  if (q) {
-    // Resolve matching customers first so search reaches beyond the newest 200.
-    const ids = await searchCustomerIds(supabase, session.businessId, q);
-    query = query.in("customer_id", ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"]);
-  }
-
-  const [ordersRes, staleRes] = await Promise.all([
-    query,
-    supabase
-      .from("inbox_items")
-      .select("id", { count: "exact", head: true })
-      .eq("business_id", session.businessId)
-      .eq("status", "draft"),
+  const [orders, staleDrafts] = await Promise.all([
+    listOrdersBoard(session.sellerId, {
+      status: activeStatus,
+      q: q?.trim() || undefined,
+      date: activeToday ? "today" : undefined,
+    }),
+    countPendingCaptures(session.sellerId),
   ]);
-  const orders = (ordersRes.data ?? []) as unknown as OrderRow[];
-  const staleDrafts = staleRes.count;
+
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -93,11 +66,20 @@ async function OrdersPageInner({
         </a>
       </div>
 
-      {(staleDrafts ?? 0) > 0 && (
+      {staleDrafts > 0 && (
         <p className={warnNoticeCls}>
-          {o.staleDraftsPre} <span className="tabular-nums">{formatCount(staleDrafts ?? 0, locale)}</span> {o.staleDraftsPost}{" "}
+          {o.staleDraftsPre} <span className="tabular-nums">{formatCount(staleDrafts, locale)}</span> {o.staleDraftsPost}{" "}
           <Link href="/inbox" className="font-semibold underline underline-offset-4">
             {o.reviewDrafts}
+          </Link>
+        </p>
+      )}
+
+      {activeToday && (
+        <p className="rounded-xl border border-border bg-card p-3 text-sm font-medium">
+          {o.todayFilter} —{" "}
+          <Link href="/orders" className="font-semibold text-accent underline underline-offset-4">
+            {o.clearDateFilter}
           </Link>
         </p>
       )}
@@ -122,7 +104,7 @@ async function OrdersPageInner({
         <select
           id="order-status-filter"
           name="status"
-          defaultValue={status ?? ""}
+          defaultValue={activeStatus ?? ""}
           className="min-h-11 basis-32 rounded-xl border border-border bg-card p-3 text-base transition-colors duration-150 focus:border-accent sm:basis-auto"
         >
           <option value="">{o.allStatuses}</option>
@@ -132,6 +114,7 @@ async function OrdersPageInner({
             </option>
           ))}
         </select>
+        {activeToday && <input type="hidden" name="date" value="today" />}
         <button
           type="submit"
           className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-full bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
@@ -165,68 +148,76 @@ async function OrdersPageInner({
           />
         ))}
 
-      {STATUSES.filter((s) => orders.some((o) => o.status === s)).map((s) => (
+      {STATUSES.filter((s) => orders.some((ord) => ord.status === s)).map((s) => (
         <section key={s}>
           <h2 className="mb-2 text-xl font-bold">
             {STATUS_LABELS[s]} (<span className="tabular-nums">{formatCount(orders.filter((ord) => ord.status === s).length, locale)}</span>)
           </h2>
           <div className="flex flex-col gap-3">
             {orders
-              .filter((o) => o.status === s)
-              .map((o) => {
-                const waLink = o.customer?.phone_e164
+              .filter((ord) => ord.status === s)
+              .map((ord) => {
+                const waLink = ord.customer?.phone_e164
                   ? buildWhatsAppLink(
-                      o.customer.phone_e164,
+                      ord.customer.phone_e164,
                       buildConfirmationMessage({
-                        customerName: o.customer.name,
-                        items: o.items,
-                        total: o.total,
-                        address: o.address,
+                        customerName: ord.customer.name,
+                        items: ord.items,
+                        total: ord.total,
+                        address: ord.customer.default_address,
                       }),
                     )
                   : null;
                 return (
                   <article
-                    key={o.id}
+                    key={ord.id}
                     className="rounded-2xl border border-border bg-card p-4 transition-shadow duration-150 hover:shadow-lift motion-reduce:transition-none"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
-                        href={`/orders/${o.id}`}
+                        href={`/orders/${ord.id}`}
                         className="inline-flex min-h-11 min-w-0 items-center text-lg font-bold hover:underline hover:underline-offset-4"
-                        aria-label={`${t.orders.orderAriaMiddle} ${o.customer?.name ?? t.unnamedCustomer} — ${STATUS_LABELS[o.status]}, ${formatDateTime(o.created_at, locale)}`}
+                        aria-label={`${t.orders.orderAriaMiddle} ${ord.customer?.name ?? t.unnamedCustomer} — ${STATUS_LABELS[ord.status]}, ${formatDateTime(ord.created_at, locale)}`}
                       >
-                        {o.customer?.name ?? t.unnamedCustomer}
+                        {ord.customer?.name ?? t.unnamedCustomer}
                       </Link>
-                      <StatusPill status={o.status} label={STATUS_LABELS[o.status]} />
+                      <StatusPill status={ord.status} label={STATUS_LABELS[ord.status]} />
                       <span dir="ltr" className="ms-auto tabular-nums text-muted-foreground">
-                        {o.customer?.phone_e164 ?? ""}
+                        {ord.customer?.phone_e164 ?? ""}
                       </span>
                     </div>
-                    <p className="text-sm text-muted-foreground">{formatDateTime(o.created_at, locale)}</p>
-                    {o.items.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p className="text-sm text-muted-foreground">{formatDateTime(ord.created_at, locale)}</p>
+                      {ord.customer && (
+                        <Link
+                          href={`/customers/${ord.customer.id}`}
+                          className="text-sm font-semibold text-accent underline underline-offset-4"
+                        >
+                          {t.orderDetail.viewCustomer}
+                        </Link>
+                      )}
+                    </div>
+                    {ord.items.length > 0 && (
                       <ul className="mt-2 flex flex-wrap gap-1.5">
-                        {o.items.map((i, idx) => (
+                        {ord.items.map((i) => (
                           <li
-                            key={idx}
+                            key={i.id}
                             className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-sm"
                           >
                             <span className="font-medium">{i.name}</span>
                             {i.variant && <span className="text-muted-foreground">· {i.variant}</span>}
-                            <span className="tabular-nums font-bold text-accent">×{formatCount(i.quantity ?? 1, locale)}</span>
+                            <span className="tabular-nums font-bold text-accent">×{formatCount(i.quantity, locale)}</span>
                           </li>
                         ))}
                       </ul>
                     )}
-                    {o.total != null && (
-                      <p className="mt-2 font-bold tabular-nums">
-                        {t.orders.total}: {formatMoneyEGP(o.total, locale)}
-                      </p>
-                    )}
+                    <p className="mt-2 font-bold tabular-nums">
+                      {t.orders.total}: {formatMoneyEGP(ord.total, locale)}
+                    </p>
                     <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
                       <TransitionButtons
-                        orderId={o.id}
-                        allowedNext={STATUS_FLOW[o.status]}
+                        orderId={ord.id}
+                        allowedNext={STATUS_FLOW[ord.status]}
                         locale={locale}
                         t={{ transition: t.transition, connectionError: t.connectionError }}
                       />
@@ -247,7 +238,11 @@ async function OrdersPageInner({
   );
 }
 
-export default function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default function OrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; q?: string; date?: string }>;
+}) {
   return (
     <Suspense fallback={<PageSkeleton variant="list" />}>
       <OrdersPageInner searchParams={searchParams} />

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { getSessionBusiness } from "@/lib/session";
-import { createServiceClient } from "@/lib/supabase";
-import { OrderStatusSchema } from "@/lib/orders";
+import { getSessionSeller } from "@/lib/session";
+import { OrderStatusSchema } from "@/lib/data/schemas";
+import { listOrdersForExport } from "@/lib/data/queries";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 const HEADERS: Record<string, string[]> = {
@@ -17,11 +17,12 @@ function cell(value: string | number | null | undefined): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** GET /api/orders/export?status= — CSV download (BOM so Excel reads Arabic). */
+/** GET /api/orders/export?status= — CSV download (BOM so Excel reads Arabic).
+ *  Total comes from `order_totals`, address from the linked customer. */
 export async function GET(req: Request) {
   const locale = await getLocale();
   const STATUS_LABELS: Record<string, string> = getDictionary(locale).statuses;
-  const session = await getSessionBusiness();
+  const session = await getSessionSeller();
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
   const statusParam = new URL(req.url).searchParams.get("status");
@@ -30,49 +31,32 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "invalid_status" }, { status: 400 });
   }
 
-  const supabase = createServiceClient();
-  // Page through all rows: PostgREST caps a single response (~1000 rows),
-  // so an export would otherwise silently drop older orders.
-  const allOrders: Array<Record<string, unknown>> = [];
-  const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    let query = supabase
-      .from("orders")
-      .select(
-        "status, address, total, payment_method, notes, created_at, customer:customers(name, phone_e164), items:order_items(name, quantity, variant)",
-      )
-      .eq("business_id", session.businessId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(from, from + PAGE - 1);
-    if (status?.success) query = query.eq("status", status.data);
-    const { data, error } = await query;
-    if (error) {
-      console.error("orders export failed", error);
-      return NextResponse.json({ error: "export_failed" }, { status: 500 });
-    }
-    const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
-    allOrders.push(...rows);
-    if (rows.length < PAGE) break;
+  let orders;
+  try {
+    orders = await listOrdersForExport(session.sellerId, {
+      status: status?.success ? status.data : undefined,
+    });
+  } catch (e) {
+    console.error("orders export failed", e);
+    return NextResponse.json({ error: "export_failed" }, { status: 500 });
   }
 
   const header = HEADERS[locale];
   const lines = [header.map(cell).join(",")];
-  for (const o of allOrders) {
-    const c = (o as { customer?: { name?: string | null; phone_e164?: string | null } | null }).customer;
-    const items = ((o as { items?: Array<{ name: string; quantity: number | null; variant: string | null }> }).items ?? [])
-      .map((i) => `${i.name} × ${i.quantity ?? 1}${i.variant ? ` (${i.variant})` : ""}`)
+  for (const o of orders) {
+    const items = o.items
+      .map((i) => `${i.name} × ${i.quantity}${i.variant ? ` (${i.variant})` : ""}`)
       .join(locale === "ar" ? "؛ " : "; ");
     const cells: Array<string | number | null | undefined> = [
-      new Date(o.created_at as string).toISOString(),
-      STATUS_LABELS[o.status as string] ?? (o.status as string | null),
-      c?.name ?? "",
-      c?.phone_e164 ?? "",
+      new Date(o.created_at).toISOString(),
+      STATUS_LABELS[o.status] ?? o.status,
+      o.customer?.name ?? "",
+      o.customer?.phone_e164 ?? "",
       items,
-      o.total as number | null,
-      o.address as string | null,
-      o.payment_method as string | null,
-      o.notes as string | null,
+      o.total,
+      o.customer?.default_address ?? "",
+      o.payment_method,
+      o.notes,
     ];
     lines.push(cells.map(cell).join(","));
   }

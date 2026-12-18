@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import SetupForm from "@/components/SetupForm";
-import { getSessionBusiness } from "@/lib/session";
+import { getSessionSeller } from "@/lib/session";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import PageSkeleton from "@/components/PageSkeleton";
 import { primaryCtaCls } from "@/components/ui";
@@ -25,7 +25,7 @@ async function SetupPageInner() {
     );
   }
 
-  const session = await getSessionBusiness();
+  const session = await getSessionSeller();
   if (session.ok) redirect("/capture");
   if (session.error === "unauthorized") {
     return (

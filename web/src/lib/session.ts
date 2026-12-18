@@ -1,15 +1,17 @@
 import { auth } from "@clerk/nextjs/server";
-import { createServiceClient } from "./supabase";
+import { getSellerByClerkId } from "./data/queries";
 
-export type SessionBusiness =
-  | { ok: true; userId: string; businessId: string; role: string }
+export type SessionSeller =
+  | { ok: true; userId: string; sellerId: string }
   | { ok: false; status: 401 | 403 | 503; error: string };
 
 /**
- * Resolve the caller's Business from the Clerk session (never client input).
+ * Resolve the caller's Seller from the Clerk session (never client input).
+ * One Seller row exists per Clerk user (v2 data model); a signed-in user who
+ * has not completed setup gets `no_seller` and is sent to /setup.
  * Keyless-safe: returns 503 stubs until Clerk + Supabase are configured.
  */
-export async function getSessionBusiness(): Promise<SessionBusiness> {
+export async function getSessionSeller(): Promise<SessionSeller> {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     return { ok: false, status: 503, error: "auth_not_configured" };
   }
@@ -25,15 +27,12 @@ export async function getSessionBusiness(): Promise<SessionBusiness> {
   const { userId } = await auth();
   if (!userId) return { ok: false, status: 401, error: "unauthorized" };
 
-  const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from("members")
-    .select("business_id, role")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error || !data) return { ok: false, status: 403, error: "no_business" };
-
-  return { ok: true, userId, businessId: data.business_id as string, role: data.role as string };
+  try {
+    const seller = await getSellerByClerkId(userId);
+    if (!seller) return { ok: false, status: 403, error: "no_seller" };
+    return { ok: true, userId, sellerId: seller.id };
+  } catch (e) {
+    console.error("seller lookup failed", e);
+    return { ok: false, status: 503, error: "supabase_not_configured" };
+  }
 }

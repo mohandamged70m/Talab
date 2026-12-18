@@ -52,7 +52,7 @@ function clipboardMediaFile(data: DataTransfer | null): File | null {
 }
 
 interface IngestResponse {
-  inboxItemId?: string;
+  captureId?: string;
   error?: string;
   message?: string;
 }
@@ -286,11 +286,11 @@ function pick(kind: "image" | "audio", file: File | null) {
       form.append("file", toUpload);
       const res = await fetch("/api/ingest", { method: "POST", body: form });
       const data = (await res.json()) as IngestResponse;
-      if (!res.ok || !data.inboxItemId) {
+      if (!res.ok || !data.captureId) {
         setError(localizedError(data.error, res.status, locale));
         return;
       }
-      router.push(`/inbox/${data.inboxItemId}/review`);
+      router.push(`/inbox/${data.captureId}/review`);
     } catch {
       setError(t.connectionError);
     } finally {
@@ -316,12 +316,12 @@ function pick(kind: "image" | "audio", file: File | null) {
         body: JSON.stringify({ text, source: initialText ? "share_target" : "text" }),
       });
       const data = (await res.json()) as IngestResponse;
-      if (!res.ok || !data.inboxItemId) {
+      if (!res.ok || !data.captureId) {
         setError(localizedError(data.error, res.status, locale));
         document.getElementById("order-text")?.focus();
         return;
       }
-      router.push(`/inbox/${data.inboxItemId}/review`);
+      router.push(`/inbox/${data.captureId}/review`);
     } catch {
       setError(t.connectionError);
       document.getElementById("order-text")?.focus();

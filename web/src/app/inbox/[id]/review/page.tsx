@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import ReviewForm, { type DraftView } from "@/components/ReviewForm";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
-import { createServiceClient } from "@/lib/supabase";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
+import { getCapture } from "@/lib/data/queries";
 import { manualDraft } from "@/lib/extractor/core";
 import Link from "next/link";
 import { BackIcon } from "@/components/icons";
@@ -10,20 +10,14 @@ import { accentLinkCls } from "@/components/ui";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 async function ReviewPageInner({ params }: { params: Promise<{ id: string }> }) {
-  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const [locale, session] = [await getLocale(), await requireSellerPage()];
   const t = getDictionary(locale);
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { id } = await params;
-  const supabase = createServiceClient();
-  const { data: item } = await supabase
-    .from("inbox_items")
-    .select("id, raw_text, ai_result, status")
-    .eq("id", id)
-    .eq("business_id", session.businessId)
-    .maybeSingle();
+  const capture = await getCapture(session.sellerId, id);
 
-  if (!item) {
+  if (!capture || capture.status !== "pending") {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <h1 className="text-2xl font-bold">{t.review.notFoundTitle}</h1>
@@ -36,22 +30,30 @@ async function ReviewPageInner({ params }: { params: Promise<{ id: string }> }) 
     );
   }
 
-  const ai = (item.ai_result ?? {}) as {
-    draft?: DraftView;
-    highlightedFields?: string[];
-    extractionSource?: "gemini" | "manual";
-  };
-  const draft: DraftView = ai.draft ?? (manualDraft().draft as DraftView);
+  const extraction = capture.extraction;
+  const fallback = manualDraft().draft;
+  const draft: DraftView = extraction?.draft
+    ? {
+        customer_name: extraction.draft.customer_name ?? null,
+        phone: extraction.draft.phone ?? null,
+        address: extraction.draft.address ?? null,
+        items: extraction.draft.items ?? [],
+        delivery_notes: extraction.draft.delivery_notes ?? null,
+        payment_hint: extraction.draft.payment_hint ?? null,
+      }
+    : (fallback as DraftView);
+  const highlightedFields = extraction?.highlightedFields ?? [];
+  const extractionSource = extraction?.extractionSource === "gemini" ? "gemini" : "manual";
 
   return (
     <main className="flex flex-1 flex-col items-center gap-6 px-4 py-8 sm:p-8">
       <h1 className="text-[28px] font-bold sm:text-3xl">{t.review.title}</h1>
       <ReviewForm
-        inboxItemId={item.id as string}
+        captureId={capture.id}
         draft={draft}
-        highlightedFields={ai.highlightedFields ?? []}
-        extractionSource={ai.extractionSource ?? "manual"}
-        rawText={(item.raw_text as string | null) ?? null}
+        highlightedFields={highlightedFields}
+        extractionSource={extractionSource}
+        rawText={capture.raw_text}
         locale={locale}
         t={{
           reviewForm: t.reviewForm,

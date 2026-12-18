@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import CaptureForm from "@/components/CaptureForm";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
 import PageSkeleton from "@/components/PageSkeleton";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function CapturePageInner() {
-  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const [locale, session] = [await getLocale(), await requireSellerPage()];
   const t = getDictionary(locale);
   if (!session.ok) return <ConfigNotice error={session.error} />;
   // Chat-style column: the greeting/thread live in CaptureForm; the page

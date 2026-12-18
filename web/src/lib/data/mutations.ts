@@ -321,7 +321,8 @@ export async function confirmCapture(
     .eq("seller_id", sid)
     .maybeSingle();
   if (cErr) throw new Error(`capture lookup failed: ${cErr.message}`);
-  if (!capture || capture.status !== "pending") throw new Error("capture_not_pending");
+  if (!capture) throw new Error("capture_not_found");
+  if (capture.status !== "pending") throw new Error("capture_not_pending");
 
   const customer = await matchOrCreateCustomer(sid, {
     name: input.customer_name,

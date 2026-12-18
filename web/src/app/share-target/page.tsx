@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import CaptureForm from "@/components/CaptureForm";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
 import PageSkeleton from "@/components/PageSkeleton";
 import { getDictionary, getLocale } from "@/lib/i18n";
 import { MAX_TEXT_CHARS } from "@/lib/media";
@@ -15,7 +15,7 @@ async function ShareTargetPageInner({
 }: {
   searchParams: Promise<{ text?: string; title?: string; url?: string }>;
 }) {
-  const session = await requireBusinessPage();
+  const session = await requireSellerPage();
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const locale = await getLocale();

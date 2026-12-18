@@ -1,27 +1,31 @@
 import { createHash } from "node:crypto";
-import { createServiceClient } from "./supabase";
 import { extractDraft, type ExtractInput } from "./extractor/gemini";
-import { getMonthlyAiCalls, incrementUsage, monthlyAiLimit } from "./usage";
+import {
+  findRecentPendingMediaCapture,
+  findRecentPendingTextCapture,
+  getMonthlyAiCalls,
+  incrementUsage,
+  insertPendingCapture,
+  removeCaptureMediaObjects,
+  setCaptureExtraction,
+  uploadCaptureMedia,
+} from "./data/mutations";
+import type { CaptureSource } from "./data/schemas";
+import type { CaptureRecord, StoredExtraction } from "./data/types";
+import { monthlyAiLimit } from "./usage";
 
 /** How long an identical text submission counts as a retry/double-tap. */
 const TEXT_DEDUPE_WINDOW_MS = 2 * 60 * 1000;
 
-interface StoredAiResult {
-  draft: IngestResult["draft"];
-  phoneE164: string | null;
-  highlightedFields: string[];
-  extractionSource: "gemini" | "manual";
-}
-
-function resultFromRow(
-  row: { id: unknown; ai_result: unknown },
+function resultFromCapture(
+  row: CaptureRecord,
   rateLimited = false,
 ): IngestResult | null {
-  const ai = row.ai_result as StoredAiResult | null;
+  const ai = row.extraction;
   if (!ai || typeof ai !== "object" || !ai.draft) return null;
   return {
-    inboxItemId: row.id as string,
-    draft: ai.draft,
+    captureId: row.id,
+    draft: ai.draft as IngestResult["draft"],
     phoneE164: ai.phoneE164 ?? null,
     highlightedFields: Array.isArray(ai.highlightedFields) ? ai.highlightedFields : [],
     extractionSource: ai.extractionSource === "gemini" ? "gemini" : "manual",
@@ -29,10 +33,8 @@ function resultFromRow(
   };
 }
 
-export type InboxSource = "text" | "share_target" | "image" | "audio";
-
 export interface IngestResult {
-  inboxItemId: string;
+  captureId: string;
   draft: Awaited<ReturnType<typeof extractDraft>>["result"]["draft"];
   phoneE164: string | null;
   highlightedFields: string[];
@@ -41,36 +43,24 @@ export interface IngestResult {
 }
 
 /**
- * Capture -> Inbox Item -> Draft. Media (when present) goes to the private
- * bucket first. When the monthly AI budget is exhausted, extraction is
- * skipped and the Owner gets manual entry (never a hard block).
+ * Capture -> pending capture -> Draft. Media (when present) goes to the
+ * private bucket first. When the monthly AI budget is exhausted, extraction
+ * is skipped and the Owner gets manual entry (never a hard block).
  */
 export async function ingest(
-  businessId: string,
-  source: InboxSource,
+  sellerId: string,
+  source: CaptureSource,
   input: ExtractInput,
   media?: { bytes: Uint8Array; mimeType: string; ext: string },
 ): Promise<IngestResult> {
-  const supabase = createServiceClient();
-
   // Retry after a lost response (or a double-tap across devices): same text
-  // within the window goes back to the original Inbox Item instead of
-  // creating a duplicate draft and spending another AI call.
+  // within the window goes back to the original capture instead of creating
+  // a duplicate draft and spending another AI call.
   if (input.kind === "text") {
     const since = new Date(Date.now() - TEXT_DEDUPE_WINDOW_MS).toISOString();
-    const { data: dup } = await supabase
-      .from("inbox_items")
-      .select("id, ai_result")
-      .eq("business_id", businessId)
-      .eq("raw_text", input.text)
-      .eq("status", "draft")
-      .gte("created_at", since)
-      .not("ai_result", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const dup = await findRecentPendingTextCapture(sellerId, input.text, since);
     if (dup) {
-      const existing = resultFromRow(dup);
+      const existing = resultFromCapture(dup);
       if (existing) return existing;
     }
   }
@@ -78,53 +68,38 @@ export async function ingest(
   let mediaPath: string | null = null;
   if (media) {
     const hash = createHash("sha256").update(media.bytes).digest("hex").slice(0, 32);
-    // Identical media for an existing draft (retry after a lost response) goes
-    // back to that draft instead of creating a second copy + AI call.
-    const { data: dup } = await supabase
-      .from("inbox_items")
-      .select("id, ai_result")
-      .eq("business_id", businessId)
-      .eq("status", "draft")
-      .like("media_path", `${businessId}/${hash}-%`)
-      .not("ai_result", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // Identical media for an existing pending capture (retry after a lost
+    // response) goes back to that draft instead of creating a second copy.
+    const dup = await findRecentPendingMediaCapture(sellerId, `${sellerId}/${hash}-`);
     if (dup) {
-      const existing = resultFromRow(dup);
+      const existing = resultFromCapture(dup);
       if (existing) return existing;
     }
-    mediaPath = `${businessId}/${hash}-${crypto.randomUUID()}.${media.ext}`;
-    const { error } = await supabase.storage
-      .from("inbox-media")
-      .upload(mediaPath, media.bytes, { contentType: media.mimeType, upsert: false });
-    if (error) throw new Error(`media upload failed: ${error.message}`);
+    mediaPath = `${sellerId}/${hash}-${crypto.randomUUID()}.${media.ext}`;
+    await uploadCaptureMedia(mediaPath, media.bytes, media.mimeType);
   }
 
-  const used = await getMonthlyAiCalls(businessId);
+  const used = await getMonthlyAiCalls(sellerId);
   const rateLimited = used >= monthlyAiLimit();
 
-  const { data: item, error } = await supabase
-    .from("inbox_items")
-    .insert({
-      business_id: businessId,
+  let captureId: string;
+  try {
+    const created = await insertPendingCapture(sellerId, {
       source,
       raw_text: input.kind === "text" ? input.text : null,
       media_path: mediaPath,
-      status: "draft",
-    })
-    .select("id")
-    .single();
-  if (error) {
+    });
+    captureId = created.id;
+  } catch (e) {
     // Do not leave an orphaned object in Storage when the row failed.
     if (mediaPath) {
       try {
-        await supabase.storage.from("inbox-media").remove([mediaPath]);
+        await removeCaptureMediaObjects([mediaPath]);
       } catch {
-        // Best-effort cleanup; the inbox row failure still surfaces.
+        // Best-effort cleanup; the capture failure still surfaces.
       }
     }
-    throw new Error(`inbox create failed: ${error.message}`);
+    throw e;
   }
 
   const extraction = rateLimited
@@ -132,11 +107,11 @@ export async function ingest(
     : await extractDraft(input);
 
   if (extraction.source === "gemini") {
-    await incrementUsage(businessId, { aiCalls: 1 });
+    await incrementUsage(sellerId, { aiCalls: 1 });
   }
 
   const { draft, phoneE164, highlightedFields } = extraction.result;
-  const aiResult: StoredAiResult = {
+  const aiResult: StoredExtraction = {
     draft,
     phoneE164,
     highlightedFields,
@@ -144,21 +119,19 @@ export async function ingest(
   };
   // Keep the extracted draft even if the first write blips; the raw input is
   // already stored, so a persistent failure degrades to manual review rather
-  // than losing the Inbox Item.
-  const { error: aErr } = await supabase
-    .from("inbox_items")
-    .update({ ai_result: aiResult })
-    .eq("id", item.id);
-  if (aErr) {
-    const { error: retryErr } = await supabase
-      .from("inbox_items")
-      .update({ ai_result: aiResult })
-      .eq("id", item.id);
-    if (retryErr) console.error("inbox ai_result update failed", retryErr);
+  // than losing the capture.
+  try {
+    await setCaptureExtraction(sellerId, captureId, aiResult);
+  } catch {
+    try {
+      await setCaptureExtraction(sellerId, captureId, aiResult);
+    } catch (retryErr) {
+      console.error("capture extraction update failed", retryErr);
+    }
   }
 
   return {
-    inboxItemId: item.id as string,
+    captureId,
     draft,
     phoneE164,
     highlightedFields,

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
+import { formatMoneyEGP } from "@/lib/format";
 import { normalizePhoneE164, toWesternDigits } from "@/lib/phone";
 import { MissingIcon } from "./icons";
 import { errorNoticeCls, primaryCtaCls, warnNoticeCls } from "./ui";
@@ -12,6 +13,7 @@ export interface DraftItem {
   name: string;
   quantity: number | null;
   variant: string | null;
+  unit_price?: number | null;
 }
 
 export interface DraftView {
@@ -23,15 +25,30 @@ export interface DraftView {
   payment_hint: string | null;
 }
 
+interface FormItem {
+  name: string;
+  quantity: number | null;
+  variant: string;
+  unit_price: string;
+}
 
-
-type FieldErrors = Partial<Record<"phone" | "quantity" | "total", string>>;
+type FieldErrors = Partial<Record<"phone" | "quantity" | "deliveryFee", string>>;
 
 const noticeCls = warnNoticeCls;
 const fieldErrorCls = "text-sm font-medium text-danger";
 
+/** Parse an optional non-negative money field (Arabic digits allowed). Empty
+ *  means 0; anything negative/non-numeric is invalid. */
+function parseMoneyInput(raw: string): { ok: true; value: number } | { ok: false } {
+  const t = (toWesternDigits(raw.trim()) ?? "").replace(/[٫]/g, ".");
+  if (!t) return { ok: true, value: 0 };
+  if (!/^\d+(?:\.\d+)?$/.test(t)) return { ok: false };
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? { ok: true, value: n } : { ok: false };
+}
+
 export default function ReviewForm({
-  inboxItemId,
+  captureId,
   draft,
   highlightedFields,
   extractionSource,
@@ -39,7 +56,7 @@ export default function ReviewForm({
   locale,
   t,
 }: {
-  inboxItemId: string;
+  captureId: string;
   draft: DraftView;
   highlightedFields: string[];
   extractionSource: "gemini" | "manual";
@@ -55,21 +72,29 @@ export default function ReviewForm({
   const [address, setAddress] = useState(draft.address ?? "");
   const [notes, setNotes] = useState(draft.delivery_notes ?? "");
   const [payment, setPayment] = useState(draft.payment_hint ?? "");
-  const [total, setTotal] = useState("");
-  const [items, setItems] = useState<DraftItem[]>(
-    draft.items.length > 0 ? draft.items : [{ name: "", quantity: 1, variant: null }],
+  const [deliveryFee, setDeliveryFee] = useState("");
+  const [items, setItems] = useState<FormItem[]>(
+    draft.items.length > 0
+      ? draft.items.map((i) => ({
+          name: i.name ?? "",
+          quantity: i.quantity ?? 1,
+          variant: i.variant ?? "",
+          unit_price: i.unit_price != null ? String(i.unit_price) : "",
+        }))
+      : [{ name: "", quantity: 1, variant: "", unit_price: "" }],
   );
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"confirm" | "discard" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [priceError, setPriceError] = useState<{ index: number; message: string } | null>(null);
+  const [badQtyIndex, setBadQtyIndex] = useState<number | null>(null);
 
   const hl = (field: string) =>
     highlightedFields.includes(field) ? "ring-2 ring-warn bg-warn-soft" : "";
   const hlDesc = (field: string) =>
     highlightedFields.includes(field) ? "review-highlight-note" : undefined;
-  const [badQtyIndex, setBadQtyIndex] = useState<number | null>(null);
 
-  function updateItem(i: number, patch: Partial<DraftItem>) {
+  function updateItem(i: number, patch: Partial<FormItem>) {
     setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
   }
 
@@ -79,64 +104,118 @@ export default function ReviewForm({
     document.getElementById(focusId)?.focus();
   }
 
+  const itemsSubtotal = items.reduce((sum, item) => {
+    if (!item.name.trim()) return sum;
+    const price = parseMoneyInput(item.unit_price);
+    const qty = item.quantity ?? 0;
+    if (!price.ok || !Number.isInteger(qty) || qty < 1) return sum;
+    return sum + price.value * qty;
+  }, 0);
+  const liveDeliveryFee = parseMoneyInput(deliveryFee);
+  const computedTotal = itemsSubtotal + (liveDeliveryFee.ok ? liveDeliveryFee.value : 0);
+
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setError(null);
     setFieldErrors({});
+    setPriceError(null);
+    setBadQtyIndex(null);
     // Client-side checks first: Arabic reasons beat a cryptic server 400.
     // Each failure names its field inline and moves focus to it.
     if (phone.trim() && !normalizePhoneE164(phone)) {
       failField("phone", localizedError("invalid_phone", undefined, locale), "phone");
       return;
     }
-    const badQtyIndex = items.findIndex(
-      (i) => i.name.trim() && (!Number.isInteger(i.quantity) || (i.quantity ?? 0) < 1),
+    const activeItems = items.filter((i) => i.name.trim());
+    const firstBadIndex = activeItems.findIndex(
+      (i) => !Number.isInteger(i.quantity) || (i.quantity ?? 0) < 1,
     );
-    if (badQtyIndex >= 0) {
-      setBadQtyIndex(badQtyIndex);
-      failField(
-        "quantity",
-        c.quantityInvalid,
-        `item-quantity-${badQtyIndex}`,
-      );
+    if (firstBadIndex >= 0) {
+      const originalIndex = items.findIndex((i) => i === activeItems[firstBadIndex]);
+      setBadQtyIndex(originalIndex);
+      failField("quantity", c.quantityInvalid, `item-quantity-${originalIndex}`);
       return;
     }
-    setBadQtyIndex(null);
-    const totalRaw = total.trim() ? (toWesternDigits(total.trim()) ?? "").replace(/[٫]/g, ".") : "";
-    const totalNum = totalRaw ? Number(totalRaw) : null;
-    if (totalNum != null && (!Number.isFinite(totalNum) || totalNum < 0)) {
-      failField("total", c.totalInvalid, "total");
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item.name.trim()) continue;
+      const price = parseMoneyInput(item.unit_price);
+      if (!price.ok) {
+        setPriceError({ index: i, message: c.priceInvalid });
+        setError(c.priceInvalid);
+        document.getElementById(`item-unit-price-${i}`)?.focus();
+        return;
+      }
+    }
+    const fee = parseMoneyInput(deliveryFee);
+    if (!fee.ok) {
+      failField("deliveryFee", c.deliveryFeeInvalid, "delivery-fee");
       return;
     }
-    setBusy(true);
+
+    const payloadItems = items
+      .filter((i) => i.name.trim())
+      .map((i) => {
+        const price = parseMoneyInput(i.unit_price);
+        return {
+          name: i.name.trim(),
+          quantity: i.quantity ?? 1,
+          variant: i.variant.trim() || null,
+          unit_price: price.ok ? price.value : 0,
+        };
+      });
+
+    setBusy("confirm");
     try {
       const res = await fetch("/api/orders/confirm", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          inboxItemId,
+          captureId,
           customer_name: name.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
-          items: items
-            .filter((i) => i.name.trim())
-            .map((i) => ({ name: i.name.trim(), quantity: i.quantity ?? 1, variant: i.variant?.trim() || null })),
+          items: payloadItems,
+          delivery_fee: fee.value,
           delivery_notes: notes.trim() || null,
           payment_hint: payment.trim() || null,
-          total: totalNum,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
         setError(localizedError(data.error, res.status, locale));
         return;
       }
       router.push("/orders");
+      router.refresh();
     } catch {
       setError(t.connectionError);
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function handleDiscard() {
+    if (busy) return;
+    if (!window.confirm(c.discardConfirm)) return;
+    setBusy("discard");
+    setError(null);
+    setFieldErrors({});
+    setPriceError(null);
+    try {
+      const res = await fetch(`/api/captures/${captureId}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(localizedError(data.error, res.status, locale));
+        return;
+      }
+      router.push("/inbox");
+      router.refresh();
+    } catch {
+      setError(t.connectionError);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -145,6 +224,11 @@ export default function ReviewForm({
   const itemInputCls =
     "min-h-11 rounded-xl border border-border bg-card p-2 transition-colors duration-150 focus:border-accent";
   const labelCls = "text-sm font-bold";
+  const hasFieldError =
+    Boolean(fieldErrors.phone) ||
+    Boolean(fieldErrors.quantity) ||
+    Boolean(fieldErrors.deliveryFee) ||
+    Boolean(priceError);
 
   return (
     <form onSubmit={handleConfirm} className="flex w-full max-w-xl flex-col gap-4" noValidate>
@@ -211,46 +295,73 @@ export default function ReviewForm({
       <fieldset aria-describedby={hlDesc("items")} className={`flex flex-col gap-2 rounded-xl border border-border p-3 ${hl("items")}`}>
         <legend className="px-1 font-semibold">{c.itemsLegend}</legend>
         {items.map((item, i) => (
-          <div key={i} className="flex flex-wrap items-start gap-2">
-            <input
-              id={`item-name-${i}`}
-              name={`item_name_${i}`}
-              aria-label={`${c.itemNameAria} ${i + 1}`}
-              className={`${itemInputCls} min-w-0 basis-full text-base sm:flex-1 sm:basis-auto`}
-              placeholder={c.itemNamePlaceholder}
-              value={item.name}
-              onChange={(e) => updateItem(i, { name: e.target.value })}
-            />
-            <input
-              id={`item-quantity-${i}`}
-              name={`item_quantity_${i}`}
-              aria-label={`${c.itemQuantityAria} ${i + 1}`}
-              className={`${itemInputCls} w-20 shrink-0 text-base`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              aria-invalid={badQtyIndex === i ? true : undefined}
-              aria-describedby={badQtyIndex === i ? "quantity-error" : undefined}
-              value={item.quantity ?? 1}
-              onChange={(e) => updateItem(i, { quantity: Number(e.target.value) })}
-            />
-            <input
-              id={`item-variant-${i}`}
-              name={`item_variant_${i}`}
-              aria-label={`${c.itemVariantAria} ${i + 1}`}
-              className={`${itemInputCls} min-w-24 flex-1 text-base sm:w-32 sm:flex-none`}
-              placeholder={c.itemVariantPlaceholder}
-              value={item.variant ?? ""}
-              onChange={(e) => updateItem(i, { variant: e.target.value })}
-            />
-            <button
-              type="button"
-              aria-label={`${c.deleteItemAria} ${i + 1}: ${item.name || t.unnamed}`}
-              className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-danger transition-colors duration-150 hover:bg-danger-soft motion-reduce:transition-none"
-              onClick={() => setItems((prev) => prev.filter((_, idx) => idx !== i))}
-            >
-              <MissingIcon className="size-5" />
-            </button>
+          <div key={i} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-start gap-2">
+              <input
+                id={`item-name-${i}`}
+                name={`item_name_${i}`}
+                aria-label={`${c.itemNameAria} ${i + 1}`}
+                className={`${itemInputCls} min-w-0 basis-full text-base sm:flex-1 sm:basis-auto`}
+                placeholder={c.itemNamePlaceholder}
+                value={item.name}
+                onChange={(e) => updateItem(i, { name: e.target.value })}
+              />
+              <input
+                id={`item-quantity-${i}`}
+                name={`item_quantity_${i}`}
+                aria-label={`${c.itemQuantityAria} ${i + 1}`}
+                className={`${itemInputCls} w-20 shrink-0 text-base`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                aria-invalid={badQtyIndex === i ? true : undefined}
+                aria-describedby={badQtyIndex === i ? "quantity-error" : undefined}
+                value={item.quantity ?? 1}
+                onChange={(e) => updateItem(i, { quantity: Number(e.target.value) })}
+              />
+              <input
+                id={`item-variant-${i}`}
+                name={`item_variant_${i}`}
+                aria-label={`${c.itemVariantAria} ${i + 1}`}
+                className={`${itemInputCls} min-w-24 flex-1 text-base sm:w-32 sm:flex-none`}
+                placeholder={c.itemVariantPlaceholder}
+                value={item.variant}
+                onChange={(e) => updateItem(i, { variant: e.target.value })}
+              />
+              <input
+                id={`item-unit-price-${i}`}
+                name={`item_unit_price_${i}`}
+                type="text"
+                inputMode="decimal"
+                dir="ltr"
+                aria-label={`${c.itemUnitPriceAria} ${i + 1}`}
+                aria-invalid={priceError?.index === i ? true : undefined}
+                aria-describedby={priceError?.index === i ? `item-price-error-${i}` : undefined}
+                className={`${itemInputCls} w-24 shrink-0 text-base`}
+                placeholder={c.itemUnitPricePlaceholder}
+                value={item.unit_price}
+                onChange={(e) => {
+                  updateItem(i, { unit_price: e.target.value });
+                  if (priceError?.index === i) setPriceError(null);
+                }}
+              />
+              <button
+                type="button"
+                aria-label={`${c.deleteItemAria} ${i + 1}: ${item.name || t.unnamed}`}
+                className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full text-danger transition-colors duration-150 hover:bg-danger-soft motion-reduce:transition-none"
+                onClick={() => {
+                  setItems((prev) => prev.filter((_, idx) => idx !== i));
+                  setPriceError(null);
+                }}
+              >
+                <MissingIcon className="size-5" />
+              </button>
+            </div>
+            {priceError?.index === i && (
+              <p id={`item-price-error-${i}`} className={fieldErrorCls}>
+                {priceError.message}
+              </p>
+            )}
           </div>
         ))}
         {fieldErrors.quantity && (
@@ -261,7 +372,7 @@ export default function ReviewForm({
         <button
           type="button"
           className="inline-flex min-h-11 items-center self-start rounded-full border-2 border-accent px-4 py-2 font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none"
-          onClick={() => setItems((prev) => [...prev, { name: "", quantity: 1, variant: null }])}
+          onClick={() => setItems((prev) => [...prev, { name: "", quantity: 1, variant: "", unit_price: "" }])}
         >
           {c.addProduct}
         </button>
@@ -290,24 +401,29 @@ export default function ReviewForm({
         />
       </label>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="total" className={labelCls}>{c.total}</label>
+        <label htmlFor="delivery-fee" className={labelCls}>{c.deliveryFee}</label>
         <input
-          id="total"
-          name="total"
+          id="delivery-fee"
+          name="delivery_fee"
           type="text"
           inputMode="decimal"
           dir="ltr"
-          aria-invalid={fieldErrors.total ? true : undefined}
-          aria-describedby={fieldErrors.total ? "total-error" : undefined}
+          aria-invalid={fieldErrors.deliveryFee ? true : undefined}
+          aria-describedby={fieldErrors.deliveryFee ? "delivery-fee-error" : undefined}
           className={inputCls}
-          value={total}
-          onChange={(e) => setTotal(e.target.value)}
+          value={deliveryFee}
+          onChange={(e) => setDeliveryFee(e.target.value)}
         />
-        {fieldErrors.total && (
-          <p id="total-error" className={fieldErrorCls}>
-            {fieldErrors.total}
+        {fieldErrors.deliveryFee && (
+          <p id="delivery-fee-error" className={fieldErrorCls}>
+            {fieldErrors.deliveryFee}
           </p>
         )}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+        <span className="text-sm font-semibold text-muted-foreground">{c.computedTotal}</span>
+        <span className="text-lg font-bold tabular-nums text-accent">{formatMoneyEGP(computedTotal, locale)}</span>
       </div>
 
       {rawText && (
@@ -320,7 +436,7 @@ export default function ReviewForm({
       {/* Server failures only: client-side failures are the inline field
           errors above (associated via aria-describedby + focused), so
           showing both would announce the same message twice. */}
-      {error && Object.keys(fieldErrors).length === 0 && (
+      {error && !hasFieldError && (
         <p role="alert" className={errorNoticeCls}>
           {error}
         </p>
@@ -330,13 +446,25 @@ export default function ReviewForm({
           primary action should never be a full scroll away. Clears the
           fixed bottom nav; static again at lg where that nav hides. */}
       <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t border-border bg-background px-4 py-3 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
-        <button
-          type="submit"
-          disabled={busy}
-          className={`${primaryCtaCls} w-full text-lg shadow-lift disabled:opacity-50 sm:w-auto`}
-        >
-          {busy ? c.saving : c.confirmOrder}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={busy !== null}
+            aria-busy={busy === "confirm" || undefined}
+            className={`${primaryCtaCls} flex-1 text-lg shadow-lift disabled:opacity-50 sm:flex-none`}
+          >
+            {busy === "confirm" ? c.saving : c.confirmOrder}
+          </button>
+          <button
+            type="button"
+            disabled={busy !== null}
+            aria-busy={busy === "discard" || undefined}
+            onClick={() => void handleDiscard()}
+            className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-danger px-5 py-2 font-semibold text-danger transition-colors duration-150 hover:bg-danger-soft disabled:opacity-50 motion-reduce:transition-none"
+          >
+            {busy === "discard" ? c.discarding : c.discardDraft}
+          </button>
+        </div>
       </div>
     </form>
   );

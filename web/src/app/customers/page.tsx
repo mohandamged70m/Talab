@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
-import { createServiceClient } from "@/lib/supabase";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
+import { listCustomers } from "@/lib/data/queries";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import PageSkeleton from "@/components/PageSkeleton";
 import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { CustomersIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
-import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDictionary(await getLocale());
@@ -20,51 +19,16 @@ async function CustomersPageInner({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const [locale, session] = [await getLocale(), await requireSellerPage()];
   const t = getDictionary(locale);
   const c = t.customers;
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
   const { q } = await searchParams;
   const hasQuery = Boolean(q?.trim());
-  const supabase = createServiceClient();
-
-  let query = supabase
-    .from("customers")
-    .select("id, name, phone_e164, default_address, created_at")
-    .eq("business_id", session.businessId)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  const nameNeedle = escapeSearchTerm(q ?? "");
-  const digits = phoneSearchDigits(q ?? "");
-  const orTerms: string[] = [];
-  if (nameNeedle) orTerms.push(`name.ilike.%${nameNeedle}%`);
-  if (digits) orTerms.push(`phone_e164.ilike.%${digits}%`);
-  if (orTerms.length > 0) query = query.or(orTerms.join(","));
-  const { data: customers } = await query;
-
-  // Aggregate in pages: PostgREST caps a single response (~1000 rows),
-  // so one unbounded fetch would silently undercount larger businesses.
-  const agg = new Map<string, { count: number; spent: number }>();
-  const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    const { data: orders } = await supabase
-      .from("orders")
-      .select("customer_id, total")
-      .eq("business_id", session.businessId)
-      .neq("status", "cancelled")
-      .not("customer_id", "is", null)
-      .order("id", { ascending: true })
-      .range(from, from + PAGE - 1);
-    const rows = orders ?? [];
-    for (const o of rows) {
-      const a = agg.get(o.customer_id as string) ?? { count: 0, spent: 0 };
-      a.count += 1;
-      a.spent += typeof o.total === "number" ? o.total : 0;
-      agg.set(o.customer_id as string, a);
-    }
-    if (rows.length < PAGE) break;
-  }
+  const customers = await listCustomers(session.sellerId, {
+    q: q?.trim() || undefined,
+  });
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
@@ -91,7 +55,7 @@ async function CustomersPageInner({
         </button>
       </form>
 
-      {(customers ?? []).length === 0 ? (
+      {customers.length === 0 ? (
         hasQuery ? (
           <EmptyState
             icon={
@@ -117,11 +81,10 @@ async function CustomersPageInner({
         )
       ) : (
         <ul className="flex flex-col gap-3">
-          {(customers ?? []).map((cust) => {
-            const a = agg.get(cust.id as string) ?? { count: 0, spent: 0 };
-            const displayName = (cust.name as string | null) ?? t.unnamed;
+          {customers.map((cust) => {
+            const displayName = cust.name ?? t.unnamed;
             return (
-              <li key={cust.id as string}>
+              <li key={cust.id}>
                 <Link
                   href={`/customers/${cust.id}`}
                   aria-label={`${t.customers.customerAria} ${displayName}`}
@@ -136,7 +99,7 @@ async function CustomersPageInner({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{displayName}</span>
                     <span className="block truncate text-sm tabular-nums text-muted-foreground">
-                      {t.customers.ordersCount}: {formatCount(a.count, locale)} · {t.customers.totalSpent}: {formatMoneyEGP(a.spent, locale)}
+                      {t.customers.ordersCount}: {formatCount(cust.orders_count, locale)} · {t.customers.totalSpent}: {formatMoneyEGP(cust.lifetime_value, locale)}
                     </span>
                   </span>
                   <span dir="ltr" className="sr-only shrink-0 tabular-nums text-muted-foreground min-[420px]:not-sr-only">

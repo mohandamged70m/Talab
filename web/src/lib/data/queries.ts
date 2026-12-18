@@ -1,5 +1,5 @@
 import "server-only";
-import { cairoDateKey } from "@/lib/dates";
+import { cairoDateKey, cairoDayStartUtc } from "@/lib/dates";
 import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
 import { chunk, db, requireSellerId } from "./client";
 import type { OrderStatus } from "./schemas";
@@ -280,7 +280,7 @@ async function fetchOrderTotals(
 
 export async function listOrdersBoard(
   sellerId: string,
-  opts: { status?: OrderStatus; q?: string; limit?: number } = {},
+  opts: { status?: OrderStatus; q?: string; limit?: number; date?: "today" } = {},
 ): Promise<OrderBoardRow[]> {
   const sid = requireSellerId(sellerId);
   const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
@@ -294,6 +294,9 @@ export async function listOrdersBoard(
     .limit(limit);
 
   if (opts.status) query = query.eq("status", opts.status);
+  if (opts.date === "today") {
+    query = query.gte("created_at", cairoDayStartUtc().toISOString());
+  }
   const q = opts.q?.trim();
   if (q) {
     const ids = await searchCustomerIds(sid, q);
@@ -466,6 +469,17 @@ export async function listPendingCaptures(
     .limit(Math.min(Math.max(limit, 1), 200));
   if (error) throw new Error(`captures list failed: ${error.message}`);
   return (data ?? []).map(toCaptureRecord);
+}
+
+export async function countPendingCaptures(sellerId: string): Promise<number> {
+  const sid = requireSellerId(sellerId);
+  const { count, error } = await db()
+    .from("captures")
+    .select("id", { count: "exact", head: true })
+    .eq("seller_id", sid)
+    .eq("status", "pending");
+  if (error) throw new Error(`pending captures count failed: ${error.message}`);
+  return count ?? 0;
 }
 
 export async function getCapture(

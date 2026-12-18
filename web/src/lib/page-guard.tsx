@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSessionBusiness } from "./session";
+import { getSessionSeller } from "./session";
 import { getDictionary, getLocale } from "./i18n";
 import { accentLinkCls, primaryCtaCls } from "@/components/ui";
 
@@ -19,7 +19,7 @@ export async function ConfigNotice({ error }: { error: string }) {
           </Link>
         </>
       )}
-      {error === "no_business" && (
+      {error === "no_seller" && (
         <Link href="/setup" className={primaryCtaCls}>
           {t.createBusiness}
         </Link>
@@ -28,7 +28,7 @@ export async function ConfigNotice({ error }: { error: string }) {
   );
 }
 
-export async function requireBusinessPage() {
-  const session = await getSessionBusiness();
+export async function requireSellerPage() {
+  const session = await getSessionSeller();
   return session;
 }

@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
-import { getDailySummary } from "@/lib/summary";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
+import { getDailySummary } from "@/lib/data/queries";
 import { formatCairoDate } from "@/lib/dates";
 import { getDictionary, getLocale, intlLocale } from "@/lib/i18n";
 import { CaptureIcon, ForwardIcon, OrdersIcon } from "@/components/icons";
@@ -15,11 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function SummaryPageInner() {
-  const [locale, session] = [await getLocale(), await requireBusinessPage()];
-  const t = getDictionary(locale).summary;
+  const [locale, session] = [await getLocale(), await requireSellerPage()];
+  const tAll = getDictionary(locale);
+  const t = tAll.summary;
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
-  const s = await getDailySummary(session.businessId);
+  const s = await getDailySummary(session.sellerId);
   const maxQuantity = s.topItems[0]?.quantity ?? 0;
   const numberFmt = new Intl.NumberFormat(intlLocale(locale));
   const currencyFmt = new Intl.NumberFormat(intlLocale(locale), {
@@ -28,6 +29,7 @@ async function SummaryPageInner() {
     maximumFractionDigits: 0,
   });
   const now = new Date();
+  const todayOrdersHref = "/orders?date=today";
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
@@ -43,28 +45,36 @@ async function SummaryPageInner() {
             <CaptureIcon className="size-5" />
             {t.captureNew}
           </Link>
-          <Link href="/orders" className={secondaryCta}>
+          <Link href={todayOrdersHref} className={secondaryCta}>
             <OrdersIcon className="size-5" />
-            {getDictionary(locale).nav.orders}
+            {tAll.nav.orders}
           </Link>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
-        <article className="rounded-2xl border border-border bg-card p-5 transition-shadow duration-150 hover:shadow-lift motion-reduce:transition-none">
+        <Link
+          href={todayOrdersHref}
+          aria-label={t.viewTodayOrdersAria}
+          className="block rounded-2xl border border-border bg-card p-5 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+        >
           <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
             <OrdersIcon className="size-4 text-accent" />
             {t.ordersToday}
           </p>
           <p className="mt-2 text-[26px] font-bold tabular-nums min-[420px]:text-4xl">{numberFmt.format(s.ordersToday)}</p>
-        </article>
-        <article className="rounded-2xl border border-border bg-card p-5 transition-shadow duration-150 hover:shadow-lift motion-reduce:transition-none">
+        </Link>
+        <Link
+          href={todayOrdersHref}
+          aria-label={t.viewTodayOrdersAria}
+          className="block rounded-2xl border border-border bg-card p-5 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+        >
           <p className="text-sm font-semibold text-muted-foreground">{t.revenueToday}</p>
           <p className="mt-2 text-[26px] font-bold tabular-nums text-accent min-[420px]:text-4xl">{currencyFmt.format(s.revenueToday)}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {t.revenueFromPre} {numberFmt.format(s.revenueOrdersCount)} {t.revenueFromPost}
           </p>
-        </article>
+        </Link>
       </div>
 
       <section aria-labelledby="top-items-heading">
@@ -116,7 +126,7 @@ async function SummaryPageInner() {
         ) : (
           <ul className="flex flex-col gap-2">
             {s.repeatCustomers.map((c) => {
-              const displayName = c.name ?? getDictionary(locale).unnamed;
+              const displayName = c.name ?? tAll.unnamed;
               return (
                 <li key={c.id}>
                   <Link

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { getSessionBusiness } from "@/lib/session";
-import { ingest, type InboxSource } from "@/lib/ingest";
+import { revalidatePath } from "next/cache";
+import { getSessionSeller } from "@/lib/session";
+import { ingest } from "@/lib/ingest";
+import type { CaptureSource } from "@/lib/data/schemas";
 import {
   MAX_AUDIO_BYTES,
   MAX_TEXT_CHARS,
@@ -23,19 +25,19 @@ const INGEST_WINDOW_MS = 60_000;
 
 /**
  * POST /api/ingest
- *  - JSON { text, source? }            -> text capture (ticket 03)
- *  - multipart form-data file=...      -> screenshot (06) / voice note (07)
- * Returns the stored Inbox Item id + Draft (or manual-entry draft).
- * Uploads are size/type-capped server-side (lib/media.ts), sniffed by magic
- * bytes, and rate-limited per Business; error responses carry codes only —
- * internal messages are logged, never returned.
+ *  - JSON { text, source? }            -> text capture
+ *  - multipart form-data file=...      -> screenshot / voice note
+ * Returns the stored capture id + Draft/extraction metadata. Uploads are
+ * size/type-capped server-side, sniffed by magic bytes, and rate-limited per
+ * Seller; error responses carry codes only — internal messages are logged,
+ * never returned.
  */
 export async function POST(req: Request) {
-  const session = await getSessionBusiness();
+  const session = await getSessionSeller();
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
   const limited = rateLimit(
-    `ingest:${session.businessId}`,
+    `ingest:${session.sellerId}`,
     INGEST_LIMIT_PER_WINDOW,
     INGEST_WINDOW_MS,
   );
@@ -74,11 +76,12 @@ export async function POST(req: Request) {
       }
       const base64 = Buffer.from(bytes).toString("base64");
       const result = await ingest(
-        session.businessId,
+        session.sellerId,
         kind,
         { kind, mediaBase64: base64, mimeType: mime },
         { bytes, mimeType: mime, ext: mediaExt(mime, kind) },
       );
+      revalidatePath("/inbox");
       return NextResponse.json(result, { status: 201 });
     }
 
@@ -91,9 +94,10 @@ export async function POST(req: Request) {
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     if (!text) return NextResponse.json({ error: "text_required" }, { status: 400 });
     if (text.length > MAX_TEXT_CHARS) return NextResponse.json({ error: "text_too_long" }, { status: 413 });
-    const source: InboxSource = body?.source === "share_target" ? "share_target" : "text";
+    const source: CaptureSource = body?.source === "share_target" ? "share_target" : "text";
 
-    const result = await ingest(session.businessId, source, { kind: "text", text });
+    const result = await ingest(session.sellerId, source, { kind: "text", text });
+    revalidatePath("/inbox");
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
     console.error("ingest failed", e);

@@ -3,7 +3,7 @@ import { buildConfirmationMessage, buildWhatsAppLink } from "../notifier";
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, validateMedia } from "../media";
 import { monthKey } from "../usage";
 import { arabicError } from "../error-messages";
-import { STATUS_FLOW } from "../orders";
+import { STATUS_FLOW } from "../data/schemas";
 
 describe("notifier", () => {
   it("builds a wa.me link with digits only and encoded text", () => {

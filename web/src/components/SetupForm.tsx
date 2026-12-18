@@ -34,10 +34,10 @@ export default function SetupForm({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/businesses", {
+      const res = await fetch("/api/sellers", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify({ name: trimmed, language: locale }),
       });
       const data = (await res.json()) as { error?: string };
       if (res.status === 409) {

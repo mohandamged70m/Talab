@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/lib/orders";
+import type { OrderStatus } from "@/lib/data/schemas";
 
 /**
  * Order-status pill: each status gets a tinted surface from its own hue

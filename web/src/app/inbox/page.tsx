@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ConfigNotice, requireBusinessPage } from "@/lib/page-guard";
-import { createServiceClient } from "@/lib/supabase";
+import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
+import { listPendingCaptures } from "@/lib/data/queries";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount } from "@/lib/format";
 import PageSkeleton from "@/components/PageSkeleton";
@@ -15,31 +15,21 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.inbox.title };
 }
 
-
-interface DraftRow {
-  id: string;
-  source: string;
-  raw_text: string | null;
-  created_at: string;
-  ai_result: { draft?: { items?: unknown[] }; extractionSource?: string } | null;
-}
-
-/** Unconfirmed Drafts (OQ11): the way back to a review screen after leaving it. */
+/** Pending captures awaiting owner review/confirmation. */
 async function InboxPageInner() {
-  const [locale, session] = [await getLocale(), await requireBusinessPage()];
+  const [locale, session] = [await getLocale(), await requireSellerPage()];
   const t = getDictionary(locale);
   const SOURCE_LABELS = t.inbox.sources;
   if (!session.ok) return <ConfigNotice error={session.error} />;
 
-  const supabase = createServiceClient();
-  const { data } = await supabase
-    .from("inbox_items")
-    .select("id, source, raw_text, created_at, ai_result")
-    .eq("business_id", session.businessId)
-    .eq("status", "draft")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  const drafts = (data ?? []) as unknown as DraftRow[];
+  const captures = await listPendingCaptures(session.sellerId);
+  const drafts = captures.map((c) => ({
+    id: c.id,
+    source: c.source,
+    raw_text: c.raw_text,
+    created_at: c.created_at,
+    itemCount: c.extraction?.draft?.items?.length ?? 0,
+  }));
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
@@ -76,8 +66,8 @@ async function InboxPageInner() {
               ) : (
                 <p className="mt-2 text-muted-foreground">
                   {d.source === "audio" ? t.inbox.voiceNote : t.inbox.uploadedImage}
-                  {(d.ai_result?.draft?.items?.length ?? 0) > 0 &&
-                    ` — ${formatCount(d.ai_result?.draft?.items?.length ?? 0, locale)} ${t.inbox.extractedSuffix}`}
+                  {d.itemCount > 0 &&
+                    ` — ${formatCount(d.itemCount, locale)} ${t.inbox.extractedSuffix}`}
                 </p>
               )}
               <span className="mt-3 inline-flex items-center gap-1 font-bold text-accent">

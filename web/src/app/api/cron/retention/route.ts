@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { createServiceClient } from "@/lib/supabase";
+import { listCaptureMediaDueForRetention } from "@/lib/data/queries";
+import { clearCaptureMedia, removeCaptureMediaObjects } from "@/lib/data/mutations";
 
 function secretMatches(provided: string | null, secret: string): boolean {
   if (!provided) return false;
@@ -26,52 +27,20 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "supabase_not_configured" }, { status: 503 });
   }
 
-  const supabase = createServiceClient();
   const DAY_MS = 24 * 60 * 60 * 1000;
   const confirmedCutoff = new Date(Date.now() - 7 * DAY_MS).toISOString();
   const unconfirmedCutoff = new Date(Date.now() - 30 * DAY_MS).toISOString();
 
-  const [confirmedRes, unconfirmedRes] = await Promise.all([
-    supabase
-      .from("inbox_items")
-      .select("id, media_path")
-      .eq("status", "confirmed")
-      .lt("confirmed_at", confirmedCutoff)
-      .not("media_path", "is", null)
-      .limit(500),
-    supabase
-      .from("inbox_items")
-      .select("id, media_path")
-      .in("status", ["draft", "discarded"])
-      .lt("created_at", unconfirmedCutoff)
-      .not("media_path", "is", null)
-      .limit(500),
-  ]);
-  const error = confirmedRes.error ?? unconfirmedRes.error;
-  if (error) {
-    console.error("retention query failed", error);
+  try {
+    const due = await listCaptureMediaDueForRetention(confirmedCutoff, unconfirmedCutoff);
+    const paths = [...new Set(due.map((r) => r.media_path).filter(Boolean))];
+    if (paths.length === 0) return NextResponse.json({ deleted: 0 });
+
+    await removeCaptureMediaObjects(paths);
+    await clearCaptureMedia([...new Set(due.map((r) => r.id))]);
+    return NextResponse.json({ deleted: paths.length });
+  } catch (e) {
+    console.error("retention failed", e);
     return NextResponse.json({ error: "retention_failed" }, { status: 500 });
   }
-
-  const due = [...(confirmedRes.data ?? []), ...(unconfirmedRes.data ?? [])];
-  const paths = due.map((r) => r.media_path as string).filter(Boolean);
-  let deleted = 0;
-  if (paths.length > 0) {
-    const { error: sErr } = await supabase.storage.from("inbox-media").remove(paths);
-    if (sErr) {
-      console.error("retention storage delete failed", sErr);
-      return NextResponse.json({ error: "retention_failed" }, { status: 500 });
-    }
-    const { error: uErr } = await supabase
-      .from("inbox_items")
-      .update({ media_path: null })
-      .in("id", due.map((r) => r.id));
-    if (uErr) {
-      console.error("retention update failed", uErr);
-      return NextResponse.json({ error: "retention_failed" }, { status: 500 });
-    }
-    deleted = paths.length;
-  }
-
-  return NextResponse.json({ deleted });
 }

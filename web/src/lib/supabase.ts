@@ -5,11 +5,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *
  * Two modes, deliberately:
  *  - service-role client: server-only, bypasses RLS. The app MUST scope every
- *    query by the Business taken from the authenticated Clerk session —
- *    never from client input (ADR-0003).
+ *    query by the Seller taken from the authenticated Clerk session — never
+ *    from client input (ADR-0003; v2 seller tenancy).
  *  - anon client + Clerk JWT: RLS-enforced access for when the Clerk
  *    "supabase" JWT template is passed as the Authorization bearer token.
- *    Policies key off `auth.jwt() ->> 'sub'` = Clerk user id -> members.
+ *    Policies key off `auth.jwt() ->> 'sub'` = Clerk user id -> sellers.clerk_user_id.
  */
 
 function requireEnv(name: string): string {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase";
-import { getSessionBusiness } from "@/lib/session";
+import { getSessionSeller } from "@/lib/session";
 import { getDictionary, getLocale } from "@/lib/i18n";
 import {
   CaptureIcon,
@@ -59,9 +59,8 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   // Signed-in state decides the primary CTA: capture (ready), setup (new
   // user), or sign-in — never send a signed-out visitor into a dead end.
   const session =
-    clerkConfigured && supabaseConfigured ? await getSessionBusiness() : null;
-  const needsSetup = session != null && !session.ok && session.error === "no_business";
-  const signedOut = session == null || (session.ok === false && session.error === "unauthorized");
+    clerkConfigured && supabaseConfigured ? await getSessionSeller() : null;
+  const needsSetup = session != null && !session.ok && session.error === "no_seller";
 
   const dashboardLinks = [
     { href: "/orders", Icon: OrdersIcon, ...t.home.cards.orders },
@@ -86,7 +85,7 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
     );
   }
 
-  if (clerkConfigured && supabaseConfigured && !signedOut) {
+  if (clerkConfigured && supabaseConfigured && session?.ok) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
         <div>
