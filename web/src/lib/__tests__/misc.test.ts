@@ -40,9 +40,11 @@ describe("validateMedia", () => {
 });
 
 describe("monthKey", () => {
-  it("formats UTC YYYY-MM", () => {
+  it("formats the Cairo month (quota resets at local midnight)", () => {
     expect(monthKey(new Date("2026-12-15T10:00:00Z"))).toBe("2026-12");
     expect(monthKey(new Date("2026-01-05T10:00:00Z"))).toBe("2026-01");
+    // 2026-11-30 23:30 UTC is already 1 December in Cairo.
+    expect(monthKey(new Date("2026-11-30T23:30:00Z"))).toBe("2026-12");
   });
 });
 

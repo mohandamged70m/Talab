@@ -1,7 +1,12 @@
 import { createServiceClient } from "./supabase";
 
 export function monthKey(d = new Date()): string {
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  // Quota resets at Cairo midnight, not UTC midnight.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+  }).format(d);
 }
 
 export function monthlyAiLimit(): number {

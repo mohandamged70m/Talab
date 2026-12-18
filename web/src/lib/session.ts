@@ -30,6 +30,7 @@ export async function getSessionBusiness(): Promise<SessionBusiness> {
     .from("members")
     .select("business_id, role")
     .eq("user_id", userId)
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
   if (error || !data) return { ok: false, status: 403, error: "no_business" };

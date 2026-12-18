@@ -26,6 +26,7 @@ export async function POST(req: Request) {
     .from("members")
     .select("business_id")
     .eq("user_id", userId)
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
   if (existing) {
