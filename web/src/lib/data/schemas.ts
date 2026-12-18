@@ -1,0 +1,89 @@
+import { z } from "zod";
+
+/** Domain input schemas for the v2 data layer (shared by server actions,
+ *  route handlers and tests). Keep this file free of Supabase/server imports. */
+
+export const OrderStatusSchema = z.enum(["new", "preparing", "shipped", "delivered", "cancelled"]);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+/** Allowed order status transitions. Delivered/Cancelled are terminal. */
+export const STATUS_FLOW: Record<OrderStatus, OrderStatus[]> = {
+  new: ["preparing", "cancelled"],
+  preparing: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: [],
+  cancelled: [],
+};
+
+export const CaptureStatusSchema = z.enum(["pending", "confirmed", "discarded"]);
+export type CaptureStatus = z.infer<typeof CaptureStatusSchema>;
+
+export const CaptureSourceSchema = z.enum(["text", "share_target", "image", "audio"]);
+export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
+
+export const SellerSetupInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  language: z.enum(["ar", "en"]).default("ar"),
+  currency: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .default("EGP"),
+  message_templates: z.record(z.string(), z.unknown()).default({}),
+});
+export type CreateSellerInput = z.input<typeof SellerSetupInputSchema>;
+
+export const ConfirmCaptureItemSchema = z.object({
+  name: z.string().trim().min(1),
+  quantity: z.number().int().positive().default(1),
+  variant: z.string().trim().nullable().default(null),
+  unit_price: z.number().nonnegative().default(0),
+});
+export type ConfirmCaptureItem = z.input<typeof ConfirmCaptureItemSchema>;
+
+/**
+ * Owner-confirmed capture -> order. No `total` field: the order total is
+ * computed by the `order_totals` view from item quantities/prices + delivery
+ * fee. `delivery_fee` and line `unit_price` are the only money inputs.
+ */
+export const ConfirmCaptureInputSchema = z.object({
+  captureId: z.string().uuid(),
+  customer_name: z.string().nullable().default(null),
+  phone: z.string().nullable().default(null),
+  address: z.string().nullable().default(null),
+  items: z.array(ConfirmCaptureItemSchema).default([]),
+  delivery_fee: z.number().nonnegative().default(0),
+  delivery_notes: z.string().nullable().default(null),
+  payment_hint: z.string().nullable().default(null),
+});
+export type ConfirmCaptureInput = z.input<typeof ConfirmCaptureInputSchema>;
+
+export const UpdateOrderInputSchema = z
+  .object({
+    delivery_fee: z.number().nonnegative().optional(),
+    notes: z.string().nullable().optional(),
+    payment_method: z.string().nullable().optional(),
+  })
+  .strict();
+export type UpdateOrderInput = z.input<typeof UpdateOrderInputSchema>;
+
+export const UpdateOrderItemInputSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  quantity: z.number().int().positive().optional(),
+  variant: z.string().trim().nullable().optional(),
+  unit_price: z.number().nonnegative().optional(),
+});
+export type UpdateOrderItemInput = z.input<typeof UpdateOrderItemInputSchema>;
+
+export const UpdateCustomerInputSchema = z
+  .object({
+    name: z.string().nullable().optional(),
+    default_address: z.string().nullable().optional(),
+    notes: z.string().nullable().optional(),
+  })
+  .strict();
+export type UpdateCustomerInput = z.input<typeof UpdateCustomerInputSchema>;
+
+export const CaptureIdSchema = z.string().uuid();
+export const OrderIdSchema = z.string().uuid();
+export const CustomerIdSchema = z.string().uuid();

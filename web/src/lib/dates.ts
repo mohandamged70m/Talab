@@ -39,6 +39,17 @@ export function cairoDayStartUtc(now: Date = new Date()): Date {
   return new Date(utc);
 }
 
+/** Cairo calendar date key `YYYY-MM-DD` (matches SQL
+ *  `(created_at at time zone 'Africa/Cairo')::date`). */
+export function cairoDateKey(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
 /** Human-friendly Arabic date+time for order/draft cards. */
 export function formatDateTimeAr(iso: string): string {
   return formatDateTime(iso, "ar");

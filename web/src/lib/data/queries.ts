@@ -1,0 +1,586 @@
+import "server-only";
+import { cairoDateKey } from "@/lib/dates";
+import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
+import { chunk, db, requireSellerId } from "./client";
+import type { OrderStatus } from "./schemas";
+import type {
+  CaptureRecord,
+  Customer,
+  CustomerDetail,
+  CustomerListRow,
+  CustomerOrderRow,
+  CustomerSummary,
+  DailySummary,
+  OrderBoardRow,
+  OrderDetail,
+  OrderItemView,
+  OrderTotal,
+  Seller,
+  StoredExtraction,
+} from "./types";
+
+/**
+ * Read side of the v2 data-access layer. Every function takes the seller id
+ * resolved from the authenticated session and scopes every query by it.
+ * Components/pages must go through this module (or a server action), never
+ * through Supabase directly.
+ */
+
+interface RawOrderItem {
+  id: string;
+  name: string;
+  quantity: number | null;
+  unit_price: number | null;
+  variant: string | null;
+}
+
+interface RawOrderRow {
+  id: string;
+  seller_id: string;
+  customer_id: string | null;
+  source_capture_id: string | null;
+  status: string;
+  delivery_fee: number;
+  notes: string | null;
+  payment_method: string | null;
+  created_at: string;
+  updated_at: string;
+  customer: CustomerSummary | null;
+  items: RawOrderItem[] | null;
+}
+
+interface RawOrderDetailRow extends RawOrderRow {
+  customer: (CustomerSummary & { notes: string | null }) | null;
+  history: Array<{
+    id: string;
+    from_status: string | null;
+    to_status: string;
+    actor_id: string;
+    changed_at: string;
+  }> | null;
+  source_capture: {
+    id: string;
+    status: string;
+    source: string;
+    raw_text: string | null;
+    created_at: string;
+  } | null;
+}
+
+interface RawCustomerOrderRow {
+  id: string;
+  status: string;
+  delivery_fee: number;
+  notes: string | null;
+  payment_method: string | null;
+  created_at: string;
+  items: RawOrderItem[] | null;
+}
+
+function toItemView(item: RawOrderItem): OrderItemView {
+  return {
+    id: item.id,
+    name: item.name,
+    quantity: Number(item.quantity ?? 1),
+    unit_price: Number(item.unit_price ?? 0),
+    variant: item.variant ?? null,
+  };
+}
+
+// ------------------------------------------------------------------ sellers
+
+export async function getSellerByClerkId(clerkUserId: string): Promise<Seller | null> {
+  if (!clerkUserId) throw new Error("clerk_user_id_required");
+  const { data, error } = await db()
+    .from("sellers")
+    .select("*")
+    .eq("clerk_user_id", clerkUserId)
+    .maybeSingle();
+  if (error) throw new Error(`seller lookup failed: ${error.message}`);
+  return (data as Seller | null) ?? null;
+}
+
+export async function getSellerById(sellerId: string): Promise<Seller | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db().from("sellers").select("*").eq("id", sid).maybeSingle();
+  if (error) throw new Error(`seller lookup failed: ${error.message}`);
+  return (data as Seller | null) ?? null;
+}
+
+// ------------------------------------------------------------------ customers
+
+/** Customer ids matching name substring or phone digits substring within one
+ *  seller. Used before the orders limit so search reaches older orders. */
+export async function searchCustomerIds(sellerId: string, q: string): Promise<string[]> {
+  const sid = requireSellerId(sellerId);
+  const nameNeedle = escapeSearchTerm(q);
+  const digits = phoneSearchDigits(q);
+  const orTerms: string[] = [];
+  if (nameNeedle) orTerms.push(`name.ilike.%${nameNeedle}%`);
+  if (digits) orTerms.push(`phone_e164.ilike.%${digits}%`);
+  if (orTerms.length === 0) return [];
+
+  const { data, error } = await db()
+    .from("customers")
+    .select("id")
+    .eq("seller_id", sid)
+    .or(orTerms.join(","))
+    .limit(500);
+  if (error) throw new Error(`customers search failed: ${error.message}`);
+  return (data ?? []).map((r) => r.id);
+}
+
+async function fetchCustomerStats(
+  sellerId: string,
+  customerIds: string[],
+): Promise<Map<string, { orders_count: number; lifetime_value: number; last_order_at: string | null }>> {
+  const map = new Map<string, { orders_count: number; lifetime_value: number; last_order_at: string | null }>();
+  if (customerIds.length === 0) return map;
+  const client = db();
+  for (const part of chunk(customerIds, 100)) {
+    const { data, error } = await client
+      .from("customer_stats")
+      .select("customer_id, orders_count, lifetime_value, last_order_at")
+      .eq("seller_id", sellerId)
+      .in("customer_id", part);
+    if (error) throw new Error(`customer stats failed: ${error.message}`);
+    for (const row of data ?? []) {
+      map.set(row.customer_id, {
+        orders_count: Number(row.orders_count ?? 0),
+        lifetime_value: Number(row.lifetime_value ?? 0),
+        last_order_at: row.last_order_at ?? null,
+      });
+    }
+  }
+  return map;
+}
+
+export async function listCustomers(
+  sellerId: string,
+  opts: { q?: string; limit?: number } = {},
+): Promise<CustomerListRow[]> {
+  const sid = requireSellerId(sellerId);
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+  let query = db()
+    .from("customers")
+    .select("id, seller_id, name, phone_e164, default_address, notes, created_at, updated_at")
+    .eq("seller_id", sid)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  const nameNeedle = escapeSearchTerm(opts.q ?? "");
+  const digits = phoneSearchDigits(opts.q ?? "");
+  const orTerms: string[] = [];
+  if (nameNeedle) orTerms.push(`name.ilike.%${nameNeedle}%`);
+  if (digits) orTerms.push(`phone_e164.ilike.%${digits}%`);
+  if (orTerms.length > 0) query = query.or(orTerms.join(","));
+
+  const { data, error } = await query;
+  if (error) throw new Error(`customers list failed: ${error.message}`);
+  const customers = (data ?? []) as unknown as Customer[];
+  const stats = await fetchCustomerStats(sid, customers.map((c) => c.id));
+  return customers.map((c) => {
+    const s = stats.get(c.id);
+    return {
+      ...c,
+      orders_count: s?.orders_count ?? 0,
+      lifetime_value: s?.lifetime_value ?? 0,
+      last_order_at: s?.last_order_at ?? null,
+    };
+  });
+}
+
+export async function getCustomerDetail(
+  sellerId: string,
+  customerId: string,
+): Promise<CustomerDetail | null> {
+  const sid = requireSellerId(sellerId);
+  const client = db();
+  const { data: customerRow, error } = await client
+    .from("customers")
+    .select("id, seller_id, name, phone_e164, default_address, notes, created_at, updated_at")
+    .eq("id", customerId)
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (error) throw new Error(`customer lookup failed: ${error.message}`);
+  if (!customerRow) return null;
+  const customer = customerRow as unknown as Customer;
+
+  const PAGE = 500;
+  const rawOrders: RawCustomerOrderRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error: oErr } = await client
+      .from("orders")
+      .select(
+        "id, status, delivery_fee, notes, payment_method, created_at, items:order_items(id, name, quantity, unit_price, variant)",
+      )
+      .eq("seller_id", sid)
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (oErr) throw new Error(`customer orders failed: ${oErr.message}`);
+    const rows = (data ?? []) as unknown as RawCustomerOrderRow[];
+    rawOrders.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+
+  const [statsMap, totals] = await Promise.all([
+    fetchCustomerStats(sid, [customerId]),
+    fetchOrderTotals(sid, rawOrders.map((o) => o.id)),
+  ]);
+
+  const orders: CustomerOrderRow[] = rawOrders.map((o) => {
+    const t = totals.get(o.id);
+    return {
+      id: o.id,
+      status: o.status as OrderStatus,
+      delivery_fee: Number(o.delivery_fee ?? 0),
+      notes: o.notes,
+      payment_method: o.payment_method,
+      created_at: o.created_at,
+      items: (o.items ?? []).map(toItemView),
+      items_subtotal: Number(t?.items_subtotal ?? 0),
+      total: Number(t?.total ?? 0),
+    };
+  });
+
+  const stats = statsMap.get(customerId);
+  return {
+    customer,
+    stats: {
+      orders_count: stats?.orders_count ?? 0,
+      lifetime_value: stats?.lifetime_value ?? 0,
+      last_order_at: stats?.last_order_at ?? null,
+    },
+    orders,
+  };
+}
+
+// -------------------------------------------------------------------- orders
+
+async function fetchOrderTotals(
+  sellerId: string,
+  orderIds: string[],
+): Promise<Map<string, OrderTotal>> {
+  const map = new Map<string, OrderTotal>();
+  if (orderIds.length === 0) return map;
+  const client = db();
+  for (const part of chunk(orderIds, 100)) {
+    const { data, error } = await client
+      .from("order_totals")
+      .select("*")
+      .eq("seller_id", sellerId)
+      .in("order_id", part);
+    if (error) throw new Error(`order totals failed: ${error.message}`);
+    for (const row of data ?? []) map.set(row.order_id, row);
+  }
+  return map;
+}
+
+export async function listOrdersBoard(
+  sellerId: string,
+  opts: { status?: OrderStatus; q?: string; limit?: number } = {},
+): Promise<OrderBoardRow[]> {
+  const sid = requireSellerId(sellerId);
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+  let query = db()
+    .from("orders")
+    .select(
+      "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, created_at, updated_at, customer:customers(id, name, phone_e164, default_address), items:order_items(id, name, quantity, unit_price, variant)",
+    )
+    .eq("seller_id", sid)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (opts.status) query = query.eq("status", opts.status);
+  const q = opts.q?.trim();
+  if (q) {
+    const ids = await searchCustomerIds(sid, q);
+    query = query.in(
+      "customer_id",
+      ids.length > 0 ? ids : ["00000000-0000-0000-0000-000000000000"],
+    );
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(`orders list failed: ${error.message}`);
+  const rows = (data ?? []) as unknown as RawOrderRow[];
+  const totals = await fetchOrderTotals(sid, rows.map((r) => r.id));
+  return rows.map((r) => {
+    const t = totals.get(r.id);
+    return {
+      id: r.id,
+      seller_id: r.seller_id,
+      customer_id: r.customer_id,
+      source_capture_id: r.source_capture_id,
+      status: r.status as OrderStatus,
+      delivery_fee: Number(r.delivery_fee ?? 0),
+      notes: r.notes,
+      payment_method: r.payment_method,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+      customer: r.customer ?? null,
+      items: (r.items ?? []).map(toItemView),
+      items_subtotal: Number(t?.items_subtotal ?? 0),
+      total: Number(t?.total ?? 0),
+    };
+  });
+}
+
+export async function getOrderDetail(
+  sellerId: string,
+  orderId: string,
+): Promise<OrderDetail | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("orders")
+    .select(
+      "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, created_at, updated_at, customer:customers(id, name, phone_e164, default_address, notes), items:order_items(id, name, quantity, unit_price, variant), history:order_status_history(id, from_status, to_status, actor_id, changed_at), source_capture:captures(id, status, source, raw_text, created_at)",
+    )
+    .eq("id", orderId)
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (error) throw new Error(`order lookup failed: ${error.message}`);
+  if (!data) return null;
+  const row = data as unknown as RawOrderDetailRow;
+  const totals = await fetchOrderTotals(sid, [orderId]);
+  const t = totals.get(orderId);
+  const history = [...(row.history ?? [])]
+    .map((h) => ({
+      id: h.id,
+      from_status: (h.from_status as OrderStatus | null) ?? null,
+      to_status: h.to_status as OrderStatus,
+      actor_id: h.actor_id,
+      changed_at: h.changed_at,
+    }))
+    .sort((a, b) => a.changed_at.localeCompare(b.changed_at));
+
+  return {
+    id: row.id,
+    seller_id: row.seller_id,
+    customer_id: row.customer_id,
+    source_capture_id: row.source_capture_id,
+    status: row.status as OrderStatus,
+    delivery_fee: Number(row.delivery_fee ?? 0),
+    notes: row.notes,
+    payment_method: row.payment_method,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    customer: row.customer ?? null,
+    items: (row.items ?? []).map(toItemView),
+    items_subtotal: Number(t?.items_subtotal ?? 0),
+    total: Number(t?.total ?? 0),
+    history,
+    source_capture: row.source_capture
+      ? {
+          id: row.source_capture.id,
+          status: row.source_capture.status as CaptureRecord["status"],
+          source: row.source_capture.source as CaptureRecord["source"],
+          raw_text: row.source_capture.raw_text,
+          created_at: row.source_capture.created_at,
+        }
+      : null,
+  };
+}
+
+/** All orders for CSV export, paginated past PostgREST's response cap. */
+export async function listOrdersForExport(
+  sellerId: string,
+  opts: { status?: OrderStatus } = {},
+): Promise<OrderBoardRow[]> {
+  const sid = requireSellerId(sellerId);
+  const PAGE = 1000;
+  const raw: RawOrderRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    let query = db()
+      .from("orders")
+      .select(
+        "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, created_at, updated_at, customer:customers(id, name, phone_e164, default_address), items:order_items(id, name, quantity, unit_price, variant)",
+      )
+      .eq("seller_id", sid)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (opts.status) query = query.eq("status", opts.status);
+    const { data, error } = await query;
+    if (error) throw new Error(`orders export failed: ${error.message}`);
+    const rows = (data ?? []) as unknown as RawOrderRow[];
+    raw.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  const totals = await fetchOrderTotals(sid, raw.map((r) => r.id));
+  return raw.map((r) => {
+    const t = totals.get(r.id);
+    return {
+      id: r.id,
+      seller_id: r.seller_id,
+      customer_id: r.customer_id,
+      source_capture_id: r.source_capture_id,
+      status: r.status as OrderStatus,
+      delivery_fee: Number(r.delivery_fee ?? 0),
+      notes: r.notes,
+      payment_method: r.payment_method,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+      customer: r.customer ?? null,
+      items: (r.items ?? []).map(toItemView),
+      items_subtotal: Number(t?.items_subtotal ?? 0),
+      total: Number(t?.total ?? 0),
+    };
+  });
+}
+
+// ------------------------------------------------------------------ captures
+
+export function toCaptureRecord(row: unknown): CaptureRecord {
+  const r = row as Omit<CaptureRecord, "extraction" | "source" | "status"> & {
+    extraction: unknown;
+    source: string;
+    status: string;
+  };
+  return {
+    id: r.id,
+    seller_id: r.seller_id,
+    source: r.source as CaptureRecord["source"],
+    raw_text: r.raw_text,
+    media_path: r.media_path,
+    extraction: (r.extraction ?? null) as StoredExtraction | null,
+    status: r.status as CaptureRecord["status"],
+    confirmed_at: r.confirmed_at,
+    created_at: r.created_at,
+  };
+}
+
+export async function listPendingCaptures(
+  sellerId: string,
+  limit = 100,
+): Promise<CaptureRecord[]> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("captures")
+    .select("id, seller_id, source, raw_text, media_path, extraction, status, confirmed_at, created_at")
+    .eq("seller_id", sid)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 200));
+  if (error) throw new Error(`captures list failed: ${error.message}`);
+  return (data ?? []).map(toCaptureRecord);
+}
+
+export async function getCapture(
+  sellerId: string,
+  captureId: string,
+): Promise<CaptureRecord | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("captures")
+    .select("id, seller_id, source, raw_text, media_path, extraction, status, confirmed_at, created_at")
+    .eq("id", captureId)
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (error) throw new Error(`capture lookup failed: ${error.message}`);
+  return data ? toCaptureRecord(data) : null;
+}
+
+// ------------------------------------------------------------------- summary
+
+export async function getDailySummary(
+  sellerId: string,
+  now: Date = new Date(),
+): Promise<DailySummary> {
+  const sid = requireSellerId(sellerId);
+  const today = cairoDateKey(now);
+  const client = db();
+
+  const [dailyRes, itemsRes, repeatRes] = await Promise.all([
+    client
+      .from("daily_order_stats")
+      .select("orders_count, revenue_orders_count, revenue")
+      .eq("seller_id", sid)
+      .eq("cairo_date", today)
+      .maybeSingle(),
+    client
+      .from("daily_item_sales")
+      .select("name, quantity_sold")
+      .eq("seller_id", sid)
+      .eq("cairo_date", today)
+      .order("quantity_sold", { ascending: false })
+      .order("name", { ascending: true })
+      .limit(5),
+    client
+      .from("customer_stats")
+      .select("customer_id, orders_count")
+      .eq("seller_id", sid)
+      .gt("orders_count", 1)
+      .order("orders_count", { ascending: false })
+      .order("customer_id", { ascending: true })
+      .limit(5),
+  ]);
+
+  if (dailyRes.error) throw new Error(`daily stats failed: ${dailyRes.error.message}`);
+  if (itemsRes.error) throw new Error(`daily items failed: ${itemsRes.error.message}`);
+  if (repeatRes.error) throw new Error(`repeat customers failed: ${repeatRes.error.message}`);
+
+  const repeatRows = repeatRes.data ?? [];
+  let repeatCustomers: DailySummary["repeatCustomers"] = [];
+  if (repeatRows.length > 0) {
+    const ids = repeatRows.map((r) => r.customer_id);
+    const { data: customers, error } = await client
+      .from("customers")
+      .select("id, name, phone_e164")
+      .eq("seller_id", sid)
+      .in("id", ids);
+    if (error) throw new Error(`repeat customers lookup failed: ${error.message}`);
+    const byId = new Map((customers ?? []).map((c) => [c.id, c]));
+    repeatCustomers = ids
+      .map((id) => byId.get(id))
+      .filter((c): c is { id: string; name: string | null; phone_e164: string } => Boolean(c));
+  }
+
+  return {
+    ordersToday: Number(dailyRes.data?.orders_count ?? 0),
+    revenueToday: Number(dailyRes.data?.revenue ?? 0),
+    revenueOrdersCount: Number(dailyRes.data?.revenue_orders_count ?? 0),
+    topItems: (itemsRes.data ?? []).map((i) => ({
+      name: i.name,
+      quantity: Number(i.quantity_sold ?? 0),
+    })),
+    repeatCustomers,
+  };
+}
+
+// ------------------------------------------------------------------ retention
+
+/** Media rows past their retention window: confirmed captures keep media for
+ *  7 days after confirmation; pending/discarded captures for 30 days. This is
+ *  a cross-seller cron query; it is the only read not scoped to one seller. */
+export async function listCaptureMediaDueForRetention(
+  confirmedBeforeIso: string,
+  staleBeforeIso: string,
+  limit = 500,
+): Promise<Array<{ id: string; seller_id: string; media_path: string }>> {
+  const client = db();
+  const [confirmed, unconfirmed] = await Promise.all([
+    client
+      .from("captures")
+      .select("id, seller_id, media_path")
+      .eq("status", "confirmed")
+      .lt("confirmed_at", confirmedBeforeIso)
+      .not("media_path", "is", null)
+      .limit(limit),
+    client
+      .from("captures")
+      .select("id, seller_id, media_path")
+      .in("status", ["pending", "discarded"])
+      .lt("created_at", staleBeforeIso)
+      .not("media_path", "is", null)
+      .limit(limit),
+  ]);
+  if (confirmed.error) throw new Error(`retention confirmed query failed: ${confirmed.error.message}`);
+  if (unconfirmed.error) throw new Error(`retention stale query failed: ${unconfirmed.error.message}`);
+  const rows = [...(confirmed.data ?? []), ...(unconfirmed.data ?? [])];
+  return rows
+    .filter((r): r is { id: string; seller_id: string; media_path: string } => Boolean(r.media_path))
+    .map((r) => ({ id: r.id, seller_id: r.seller_id, media_path: r.media_path }));
+}
