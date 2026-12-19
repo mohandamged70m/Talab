@@ -2,16 +2,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { getSessionSeller } from "@/lib/session";
+import { getDashboard } from "@/lib/data/queries";
+import type { DashboardAttentionItem } from "@/lib/data/types";
+import { formatDateTime } from "@/lib/dates";
+import { formatCount, formatMoneyEGP } from "@/lib/format";
 import { getDictionary, getLocale } from "@/lib/i18n";
 import {
   CaptureIcon,
   CheckIcon,
-  CustomersIcon,
-  DraftIcon,
   ForwardIcon,
   MissingIcon,
-  OrdersIcon,
-  SummaryIcon,
 } from "@/components/icons";
 import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui";
 
@@ -56,22 +56,13 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   const t = getDictionary(locale);
   const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const supabaseConfigured = isSupabaseConfigured();
-  // Signed-in state decides the primary CTA: capture (ready), setup (new
-  // user), or sign-in — never send a signed-out visitor into a dead end.
   const session =
     clerkConfigured && supabaseConfigured ? await getSessionSeller() : null;
   const needsSetup = session != null && !session.ok && session.error === "no_seller";
 
-  const dashboardLinks = [
-    { href: "/orders", Icon: OrdersIcon, ...t.home.cards.orders },
-    { href: "/inbox", Icon: DraftIcon, ...t.home.cards.drafts },
-    { href: "/customers", Icon: CustomersIcon, ...t.home.cards.customers },
-    { href: "/summary", Icon: SummaryIcon, ...t.home.cards.summary },
-  ];
-
   if (needsSetup) {
     return (
-      <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-6 p-8 text-center lg:min-h-dvh">
+      <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-6 p-8 text-center lg:min-h-[calc(100dvh-var(--topbar-height))]">
         <LogoMark />
         <div>
           <h1 className="text-4xl font-bold">{t.brand}</h1>
@@ -86,54 +77,159 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   }
 
   if (clerkConfigured && supabaseConfigured && session?.ok) {
+    const data = await getDashboard(session.sellerId);
+    const attentionLabel: Record<DashboardAttentionItem["kind"], string> = {
+      draft: t.home.attentionDraft,
+      stuck: t.home.attentionStuck,
+      unpaid: t.home.attentionUnpaid,
+      awaiting_reply: t.home.attentionAwaitingReply,
+    };
+    const kpis = [
+      { label: t.home.kpiNewToday, value: formatCount(data.newToday, locale), href: "/orders?date=today&status=new" },
+      { label: t.home.kpiAwaiting, value: formatCount(data.awaitingConfirmation, locale), href: "/inbox" },
+      { label: t.home.kpiOut, value: formatCount(data.outForDelivery, locale), href: "/orders?status=shipped" },
+      { label: t.home.kpiCollected, value: formatMoneyEGP(data.collectedToday, locale), href: "/orders?payment=paid" },
+      { label: t.home.kpiCod, value: formatMoneyEGP(data.codOutstanding, locale), href: "/orders?payment=cod_due" },
+    ];
+    const maxTrend = Math.max(1, ...data.trend14.map((d) => d.orders));
+    const maxProduct = data.topProducts14[0]?.quantity ?? 0;
+
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
-        <div>
-          <h1 className="text-[28px] font-bold sm:text-3xl">{t.brand}</h1>
-          <p className="mt-1 text-muted-foreground">{t.home.dashboardSubtitle}</p>
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[28px] font-bold sm:text-3xl">{t.home.commandTitle}</h1>
+            <p className="mt-1 text-muted-foreground">{t.home.dashboardSubtitle}</p>
+          </div>
+          <Link
+            href="/capture"
+            className="inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+          >
+            <CaptureIcon className="size-5 shrink-0" />
+            {t.home.captureCta}
+          </Link>
         </div>
 
-        <Link
-          href="/capture"
-          className="flex min-h-16 items-center gap-3 rounded-2xl bg-accent p-5 text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
-        >
-          <span
-            aria-hidden="true"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-foreground/15"
-          >
-            <CaptureIcon className="size-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-bold">{t.home.captureCta}</span>
-            <span className="block text-sm opacity-90">{t.home.captureHint}</span>
-          </span>
-          <ForwardIcon className="size-6 shrink-0" />
-        </Link>
-
-        <nav
-          aria-label={t.home.sectionsAria}
-          className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
-        >
-          {dashboardLinks.map(({ href, Icon, label, hint }) => (
-            <Link
-              key={href}
-              href={href}
-              className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/50 motion-reduce:transition-none"
-            >
-              <span
-                aria-hidden="true"
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
+        {/* Today's key numbers — each tile links to the filtered list behind it. */}
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label={t.home.commandTitle}>
+          {kpis.map(({ label, value, href }) => (
+            <li key={label}>
+              <Link
+                href={href}
+                className="flex min-h-24 flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4 transition-all duration-150 hover:border-accent hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
               >
-                <Icon className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold">{label}</span>
-                <span className="block truncate text-sm text-muted-foreground">{hint}</span>
-              </span>
-              <ForwardIcon className="size-5 shrink-0 text-muted-foreground" />
-            </Link>
+                <span className="text-sm font-semibold text-muted-foreground">{label}</span>
+                <span className="text-2xl font-bold tabular-nums text-accent">{value}</span>
+              </Link>
+            </li>
           ))}
-        </nav>
+        </ul>
+
+        <section aria-labelledby="attention-heading" className="flex flex-col gap-3">
+          <h2 id="attention-heading" className="text-xl font-bold">
+            {t.home.attentionTitle}
+          </h2>
+          {data.attention.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border bg-card px-5 py-6 text-muted-foreground">
+              {t.home.attentionEmpty}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {data.attention.map((item, i) => {
+                const detail =
+                  item.kind === "stuck" || item.kind === "unpaid"
+                    ? t.statuses[item.detail as keyof typeof t.statuses]
+                    : t.inbox.sources[item.detail] ?? item.detail;
+                return (
+                  <li key={`${item.kind}-${item.orderId ?? item.captureId ?? i}`}>
+                    <Link
+                      href={item.href}
+                      className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-all duration-150 hover:border-accent hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">
+                          {item.title || attentionLabel[item.kind]}
+                        </span>
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {attentionLabel[item.kind]}
+                          {detail ? ` — ${detail}` : ""} ·{" "}
+                          <span className="tabular-nums">{formatDateTime(item.at, locale)}</span>
+                        </span>
+                      </span>
+                      <ForwardIcon className="size-5 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section aria-labelledby="trend-heading" className="rounded-2xl border border-border bg-card p-4">
+            <h2 id="trend-heading" className="font-bold">
+              {t.home.trend14}
+            </h2>
+            {data.trend14.every((d) => d.orders === 0) ? (
+              <p className="mt-3 text-sm text-muted-foreground">{t.home.noDataYet}</p>
+            ) : (
+              <>
+                <div aria-hidden="true" className="mt-4 flex h-36 items-end gap-1.5">
+                  {data.trend14.map(({ date, orders }, i) => (
+                    <span
+                      key={date}
+                      className={`min-w-0 flex-1 rounded-t-md ${
+                        i === data.trend14.length - 1 ? "bg-accent" : "bg-accent/55"
+                      }`}
+                      style={{ height: `${Math.max(4, Math.round((orders / maxTrend) * 100))}%` }}
+                    />
+                  ))}
+                </div>
+                <ul className="sr-only">
+                  {data.trend14.map(({ date, orders }) => (
+                    <li key={date}>
+                      {date}: {formatCount(orders, locale)}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 flex items-center justify-between text-xs tabular-nums text-muted-foreground">
+                  <span>{data.trend14[0]?.date}</span>
+                  <span>
+                    {t.home.kpiNewToday}: {formatCount(data.trend14[data.trend14.length - 1]?.orders ?? 0, locale)}
+                  </span>
+                </p>
+              </>
+            )}
+          </section>
+
+          <section aria-labelledby="top-products-heading" className="rounded-2xl border border-border bg-card p-4">
+            <h2 id="top-products-heading" className="font-bold">
+              {t.home.topProducts14}
+            </h2>
+            {data.topProducts14.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">{t.home.noDataYet}</p>
+            ) : (
+              <ol className="mt-3 flex flex-col gap-2.5">
+                {data.topProducts14.map(({ name, quantity }) => (
+                  <li key={name} className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1 truncate font-medium" title={name}>
+                      {name}
+                    </span>
+                    <span aria-hidden="true" className="hidden h-2 w-24 shrink-0 overflow-hidden rounded-full bg-muted sm:block">
+                      <span
+                        className="block h-full rounded-full bg-accent"
+                        style={{ width: `${maxProduct > 0 ? Math.round((quantity / maxProduct) * 100) : 0}%` }}
+                      />
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {formatCount(quantity, locale)}×
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
       </main>
     );
   }
@@ -144,7 +240,7 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   ];
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-8 p-8 text-center lg:min-h-dvh">
+    <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-8 p-8 text-center lg:min-h-[calc(100dvh-var(--topbar-height))]">
       <div className="flex flex-col items-center gap-5">
         <LogoMark />
         <div>

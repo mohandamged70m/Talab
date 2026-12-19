@@ -27,6 +27,7 @@ export type Database = {
           notes: string | null;
           phone_e164: string;
           seller_id: string;
+          tags: string[];
           updated_at: string;
         };
         Insert: {
@@ -37,6 +38,7 @@ export type Database = {
           notes?: string | null;
           phone_e164: string;
           seller_id: string;
+          tags?: string[];
           updated_at?: string;
         };
         Update: {
@@ -47,6 +49,7 @@ export type Database = {
           notes?: string | null;
           phone_e164?: string;
           seller_id?: string;
+          tags?: string[];
           updated_at?: string;
         };
         Relationships: [
@@ -183,10 +186,13 @@ export type Database = {
         Row: {
           created_at: string;
           customer_id: string | null;
+          delivery_date: string | null;
           delivery_fee: number;
           id: string;
           notes: string | null;
+          paid_at: string | null;
           payment_method: string | null;
+          payment_status: string;
           seller_id: string;
           source_capture_id: string | null;
           status: string;
@@ -195,10 +201,13 @@ export type Database = {
         Insert: {
           created_at?: string;
           customer_id?: string | null;
+          delivery_date?: string | null;
           delivery_fee?: number;
           id?: string;
           notes?: string | null;
+          paid_at?: string | null;
           payment_method?: string | null;
+          payment_status?: string;
           seller_id: string;
           source_capture_id?: string | null;
           status?: string;
@@ -207,10 +216,13 @@ export type Database = {
         Update: {
           created_at?: string;
           customer_id?: string | null;
+          delivery_date?: string | null;
           delivery_fee?: number;
           id?: string;
           notes?: string | null;
+          paid_at?: string | null;
           payment_method?: string | null;
+          payment_status?: string;
           seller_id?: string;
           source_capture_id?: string | null;
           status?: string;

@@ -5,3 +5,4 @@
  */
 export const BRAND_TEAL = "#0f766e";
 export const BRAND_BACKGROUND = "#faf9f7";
+export const BRAND_DARK_BACKGROUND = "#0c0a09";

@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getSessionSeller } from "@/lib/session";
 import { OrderStatusSchema } from "@/lib/data/schemas";
-import { transitionOrder } from "@/lib/data/mutations";
+import { forceTransitionOrder, transitionOrder } from "@/lib/data/mutations";
 import { readJsonCapped } from "@/lib/request-body";
 import { z } from "zod";
 
-const BodySchema = z.object({ to: OrderStatusSchema });
+const BodySchema = z.object({ to: OrderStatusSchema, force: z.boolean().optional() });
 
 /** POST /api/orders/:id/transition { to } — board status move. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -21,7 +21,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   const { id } = await ctx.params;
   try {
-    await transitionOrder(session.sellerId, session.userId, id, parsed.data.to);
+    if (parsed.data.force) {
+      await forceTransitionOrder(session.sellerId, session.userId, id, parsed.data.to);
+    } else {
+      await transitionOrder(session.sellerId, session.userId, id, parsed.data.to);
+    }
+    revalidatePath("/");
     revalidatePath("/orders");
     revalidatePath(`/orders/${id}`);
     revalidatePath("/customers");

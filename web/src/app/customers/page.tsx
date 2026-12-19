@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
 import { listCustomers } from "@/lib/data/queries";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
+import { formatDateTime } from "@/lib/dates";
 import PageSkeleton from "@/components/PageSkeleton";
 import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { CustomersIcon, ForwardIcon } from "@/components/icons";
@@ -100,7 +101,22 @@ async function CustomersPageInner({
                     <span className="block truncate font-bold">{displayName}</span>
                     <span className="block truncate text-sm tabular-nums text-muted-foreground">
                       {t.customers.ordersCount}: {formatCount(cust.orders_count, locale)} · {t.customers.totalSpent}: {formatMoneyEGP(cust.lifetime_value, locale)}
+                      {cust.last_order_at
+                        ? ` · ${t.customers.lastOrderCol}: ${formatDateTime(cust.last_order_at, locale)}`
+                        : ""}
                     </span>
+                    {(cust.tags ?? []).length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {(cust.tags ?? []).map((tag) => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                   <span dir="ltr" className="sr-only shrink-0 tabular-nums text-muted-foreground min-[420px]:not-sr-only">
                     {cust.phone_e164}

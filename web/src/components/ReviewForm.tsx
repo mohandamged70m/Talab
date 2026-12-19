@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatMoneyEGP } from "@/lib/format";
@@ -51,6 +52,7 @@ export default function ReviewForm({
   captureId,
   draft,
   highlightedFields,
+  confidence,
   extractionSource,
   rawText,
   locale,
@@ -59,6 +61,7 @@ export default function ReviewForm({
   captureId: string;
   draft: DraftView;
   highlightedFields: string[];
+  confidence?: Record<string, number>;
   extractionSource: "gemini" | "manual";
   rawText: string | null;
   locale: Locale;
@@ -72,6 +75,8 @@ export default function ReviewForm({
   const [address, setAddress] = useState(draft.address ?? "");
   const [notes, setNotes] = useState(draft.delivery_notes ?? "");
   const [payment, setPayment] = useState(draft.payment_hint ?? "");
+  const [paymentCode, setPaymentCode] = useState<string>("cod");
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryFee, setDeliveryFee] = useState("");
   const [items, setItems] = useState<FormItem[]>(
     draft.items.length > 0
@@ -89,8 +94,31 @@ export default function ReviewForm({
   const [priceError, setPriceError] = useState<{ index: number; message: string } | null>(null);
   const [badQtyIndex, setBadQtyIndex] = useState<number | null>(null);
 
-  const hl = (field: string) =>
-    highlightedFields.includes(field) ? "ring-2 ring-warn bg-warn-soft" : "";
+  const confOf = (field: string) => confidence?.[field];
+  const isLow = (field: string) => {
+    const v = confOf(field);
+    return (v != null && v < 0.7) || highlightedFields.includes(field);
+  };
+  const hl = (field: string) => (isLow(field) ? "ring-2 ring-warn bg-warn-soft" : "");
+
+  function confidenceBadge(field: string) {
+    const v = confOf(field);
+    if (v == null || !Number.isFinite(v)) return null;
+    const pct = Math.round(v * 100);
+    const low = v < 0.7;
+    return (
+      <span
+        key={field}
+        className={`ms-2 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+          low ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent"
+        }`}
+        title={`${c.confidence}: ${pct}%`}
+      >
+        {c.confidence} {pct}%
+        <span className="sr-only">{low ? ` — ${c.lowConfidence}` : ` — ${c.highConfidence}`}</span>
+      </span>
+    );
+  }
   const hlDesc = (field: string) =>
     highlightedFields.includes(field) ? "review-highlight-note" : undefined;
 
@@ -180,6 +208,8 @@ export default function ReviewForm({
           delivery_fee: fee.value,
           delivery_notes: notes.trim() || null,
           payment_hint: payment.trim() || null,
+          payment_method_code: paymentCode || null,
+          delivery_date: deliveryDate ? deliveryDate : null,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -187,6 +217,25 @@ export default function ReviewForm({
         setError(localizedError(data.error, res.status, locale));
         return;
       }
+      toast.success(c.confirmedToast, {
+        duration: 10000,
+        action: {
+          label: c.undo,
+          onClick: () => {
+            void (async () => {
+              const undoRes = await fetch(`/api/captures/${captureId}`, {
+                method: "PATCH",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ action: "unconfirm" }),
+              }).catch(() => null);
+              if (undoRes?.ok) {
+                router.push(`/inbox/${captureId}/review`);
+                router.refresh();
+              }
+            })();
+          },
+        },
+      });
       router.push("/orders");
       router.refresh();
     } catch {
@@ -198,7 +247,6 @@ export default function ReviewForm({
 
   async function handleDiscard() {
     if (busy) return;
-    if (!window.confirm(c.discardConfirm)) return;
     setBusy("discard");
     setError(null);
     setFieldErrors({});
@@ -210,6 +258,22 @@ export default function ReviewForm({
         setError(localizedError(data.error, res.status, locale));
         return;
       }
+      toast.success(c.discardedToast, {
+        duration: 10000,
+        action: {
+          label: c.undo,
+          onClick: () => {
+            void (async () => {
+              const undoRes = await fetch(`/api/captures/${captureId}`, {
+                method: "PATCH",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ action: "restore" }),
+              }).catch(() => null);
+              if (undoRes?.ok) router.refresh();
+            })();
+          },
+        },
+      });
       router.push("/inbox");
       router.refresh();
     } catch {
@@ -231,7 +295,17 @@ export default function ReviewForm({
     Boolean(priceError);
 
   return (
-    <form onSubmit={handleConfirm} className="flex w-full max-w-xl flex-col gap-4" noValidate>
+    <form
+      onSubmit={handleConfirm}
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.requestSubmit();
+        }
+      }}
+      className="flex w-full max-w-xl flex-col gap-4"
+      noValidate
+    >
       {extractionSource === "manual" && (
         <p className={noticeCls}>{c.manualNotice}</p>
       )}
@@ -242,7 +316,10 @@ export default function ReviewForm({
       )}
 
       <label htmlFor="customer-name" className={`flex flex-col gap-1.5 ${labelCls}`}>
-        {c.customerName}
+        <span className="flex items-center">
+          {c.customerName}
+          {confidenceBadge("customer_name")}
+        </span>
         <input
           id="customer-name"
           name="customer_name"
@@ -254,7 +331,10 @@ export default function ReviewForm({
         />
       </label>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="phone" className={labelCls}>{c.phone}</label>
+        <label htmlFor="phone" className={labelCls}>
+          {c.phone}
+          {confidenceBadge("phone")}
+        </label>
         <input
           id="phone"
           name="phone"
@@ -279,7 +359,10 @@ export default function ReviewForm({
         )}
       </div>
       <label htmlFor="address" className={`flex flex-col gap-1.5 ${labelCls}`}>
-        {c.address}
+        <span className="flex items-center">
+          {c.address}
+          {confidenceBadge("address")}
+        </span>
         <textarea
           id="address"
           name="address"
@@ -293,7 +376,10 @@ export default function ReviewForm({
       </label>
 
       <fieldset aria-describedby={hlDesc("items")} className={`flex flex-col gap-2 rounded-xl border border-border p-3 ${hl("items")}`}>
-        <legend className="px-1 font-semibold">{c.itemsLegend}</legend>
+        <legend className="px-1 font-semibold">
+          {c.itemsLegend}
+          {confidenceBadge("items")}
+        </legend>
         {items.map((item, i) => (
           <div key={i} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-start gap-2">
@@ -379,7 +465,10 @@ export default function ReviewForm({
       </fieldset>
 
       <label htmlFor="delivery-notes" className={`flex flex-col gap-1.5 ${labelCls}`}>
-        {c.deliveryNotes}
+        <span className="flex items-center">
+          {c.deliveryNotes}
+          {confidenceBadge("delivery_notes")}
+        </span>
         <input
           id="delivery-notes"
           name="delivery_notes"
@@ -390,7 +479,10 @@ export default function ReviewForm({
         />
       </label>
       <label htmlFor="payment-hint" className={`flex flex-col gap-1.5 ${labelCls}`}>
-        {c.paymentHint}
+        <span className="flex items-center">
+          {c.paymentHint}
+          {confidenceBadge("payment_hint")}
+        </span>
         <input
           id="payment-hint"
           name="payment_hint"
@@ -400,6 +492,34 @@ export default function ReviewForm({
           onChange={(e) => setPayment(e.target.value)}
         />
       </label>
+      <label htmlFor="payment-code" className={`flex flex-col gap-1.5 ${labelCls}`}>
+        {c.paymentCode}
+        <select
+          id="payment-code"
+          name="payment_method_code"
+          value={paymentCode}
+          onChange={(e) => setPaymentCode(e.target.value)}
+          className={`${inputCls} min-h-11 cursor-pointer`}
+        >
+          <option value="cod">{c.cod}</option>
+          <option value="cash">{c.cash}</option>
+          <option value="transfer">{c.transfer}</option>
+          <option value="wallet">{c.wallet}</option>
+          <option value="other">{c.other}</option>
+        </select>
+      </label>
+      <label htmlFor="delivery-date" className={`flex flex-col gap-1.5 ${labelCls}`}>
+        {c.deliveryDate}
+        <input
+          id="delivery-date"
+          name="delivery_date"
+          type="date"
+          value={deliveryDate}
+          onChange={(e) => setDeliveryDate(e.target.value)}
+          className={inputCls}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">{c.confirmShortcut}</p>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="delivery-fee" className={labelCls}>{c.deliveryFee}</label>
         <input

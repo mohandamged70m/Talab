@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { ChevronsLeft, House } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
+import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences";
 import {
   CaptureIcon,
   CustomersIcon,
@@ -13,81 +15,160 @@ import {
 } from "./icons";
 
 /**
- * Desktop sidebar navigation (lg+): the ChatGPT-shell pattern — a "new
- * capture" primary action on top, then section links with icons. Hidden
- * below lg, where the floating dock (BottomNav) takes over.
+ * Desktop sidebar navigation (lg+), collapsible to an icon rail. Collapse
+ * state lives in localStorage + data-sidebar on <html> (applied pre-paint
+ * by the root layout script), so labels hide via CSS without a flash.
  */
 export default function SidebarNav({
   t,
+  shell,
   mainNavAria,
 }: {
   t: Dictionary["nav"];
+  shell: Pick<Dictionary["shell"], "home" | "collapseSidebar" | "expandSidebar">;
   mainNavAria: string;
 }) {
   return (
-    <Suspense fallback={<SidebarLinks t={t} mainNavAria={mainNavAria} pathname={null} />}>
-      <SidebarNavInner t={t} mainNavAria={mainNavAria} />
+    <Suspense fallback={<SidebarLinks t={t} shell={shell} mainNavAria={mainNavAria} pathname={null} collapsed={false} onToggle={() => {}} />}>
+      <SidebarNavInner t={t} shell={shell} mainNavAria={mainNavAria} />
     </Suspense>
   );
 }
 
 function SidebarNavInner({
   t,
+  shell,
   mainNavAria,
 }: {
   t: Dictionary["nav"];
+  shell: Pick<Dictionary["shell"], "home" | "collapseSidebar" | "expandSidebar">;
   mainNavAria: string;
 }) {
-  return <SidebarLinks t={t} mainNavAria={mainNavAria} pathname={usePathname()} />;
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    const initial = document.documentElement.dataset.sidebar === "collapsed";
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCollapsed(initial);
+  }, []);
+
+  function toggle() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      const root = document.documentElement;
+      if (next) root.dataset.sidebar = "collapsed";
+      else delete root.dataset.sidebar;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "collapsed" : "expanded");
+      } catch {
+        // Storage blocked: state still applies for this session.
+      }
+      return next;
+    });
+  }
+
+  return (
+    <SidebarLinks
+      t={t}
+      shell={shell}
+      mainNavAria={mainNavAria}
+      pathname={usePathname()}
+      collapsed={collapsed}
+      onToggle={toggle}
+    />
+  );
 }
 
 function SidebarLinks({
   t,
+  shell,
   mainNavAria,
   pathname,
+  collapsed,
+  onToggle,
 }: {
   t: Dictionary["nav"];
+  shell: Pick<Dictionary["shell"], "home" | "collapseSidebar" | "expandSidebar">;
   mainNavAria: string;
   pathname: string | null;
+  collapsed: boolean;
+  onToggle: () => void;
 }) {
   const isActive = (href: string) =>
-    pathname === href || pathname?.startsWith(`${href}/`);
+    href === "/" ? pathname === "/" : pathname === href || pathname?.startsWith(`${href}/`);
+
   const sections = [
+    { href: "/", label: shell.home, Icon: House },
     { href: "/orders", label: t.orders, Icon: OrdersIcon },
     { href: "/inbox", label: t.drafts, Icon: DraftIcon },
     { href: "/customers", label: t.customers, Icon: CustomersIcon },
     { href: "/summary", label: t.summary, Icon: SummaryIcon },
   ];
-  const captureActive = isActive("/capture");
+
   return (
-    <nav aria-label={mainNavAria} className="flex flex-col gap-1 px-3">
-      {/* "New chat" equivalent: capturing an order is the primary job. */}
+    <nav aria-label={mainNavAria} className="flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3">
+      {/* Capturing an order is the primary job: always the first, boldest action. */}
       <Link
         href="/capture"
-        aria-current={captureActive ? "page" : undefined}
-        className="mb-3 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-4 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+        data-sidebar-capture
+        aria-label={t.capture}
+        aria-current={isActive("/capture") ? "page" : undefined}
+        title={collapsed ? t.capture : undefined}
+        className="mb-3 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-accent px-4 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
       >
         <CaptureIcon className="size-5 shrink-0" />
-        <span className="truncate">{t.capture}</span>
+        <span data-sidebar-hide className="truncate">
+          {t.capture}
+        </span>
       </Link>
-      {sections.map(({ href, label, Icon }) => {
-        const active = isActive(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center gap-2.5 rounded-full px-3 font-medium transition-colors duration-150 motion-reduce:transition-none ${
-              active
-                ? "bg-card font-bold text-accent shadow-lift"
-                : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
+
+      <div className="flex flex-col gap-1">
+        {sections.map(({ href, label, Icon }) => {
+          const active = isActive(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              data-sidebar-link
+              aria-label={collapsed ? label : undefined}
+              title={collapsed ? label : undefined}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center gap-2.5 rounded-full px-3.5 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
+                active
+                  ? "bg-card font-bold text-accent shadow-lift"
+                  : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
+              }`}
+            >
+              <Icon className="size-5 shrink-0" />
+              <span data-sidebar-hide className="truncate">
+                {label}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className="mt-auto border-t border-border pt-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          data-sidebar-link
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? shell.expandSidebar : shell.collapseSidebar}
+          title={collapsed ? shell.expandSidebar : shell.collapseSidebar}
+          className="inline-flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-full px-3.5 font-medium text-muted-foreground transition-colors duration-150 hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+        >
+          <ChevronsLeft
+            className={`size-5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${
+              collapsed ? "rotate-180" : "rtl:rotate-180"
             }`}
-          >
-            <Icon className="size-5 shrink-0" />
-            <span className="truncate">{label}</span>
-          </Link>
-        );
-      })}
+            aria-hidden="true"
+          />
+          <span data-sidebar-hide className="truncate">
+            {shell.collapseSidebar}
+          </span>
+        </button>
+      </div>
     </nav>
   );
 }

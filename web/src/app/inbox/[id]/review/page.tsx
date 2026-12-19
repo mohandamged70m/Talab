@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import ReviewForm, { type DraftView } from "@/components/ReviewForm";
 import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
-import { getCapture } from "@/lib/data/queries";
+import { getCapture, getCaptureMediaUrl } from "@/lib/data/queries";
 import { manualDraft } from "@/lib/extractor/core";
 import Link from "next/link";
 import { BackIcon } from "@/components/icons";
@@ -43,24 +43,68 @@ async function ReviewPageInner({ params }: { params: Promise<{ id: string }> }) 
       }
     : (fallback as DraftView);
   const highlightedFields = extraction?.highlightedFields ?? [];
+  const confidence = extraction?.draft?.confidence ?? {};
   const extractionSource = extraction?.extractionSource === "gemini" ? "gemini" : "manual";
+  const mediaUrl = capture.media_path
+    ? await getCaptureMediaUrl(session.sellerId, capture.media_path).catch(() => null)
+    : null;
+  const isImage = capture.source === "image";
+  const isAudio = capture.source === "audio";
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-6 px-4 py-8 sm:p-8">
-      <h1 className="text-[28px] font-bold sm:text-3xl">{t.review.title}</h1>
-      <ReviewForm
-        captureId={capture.id}
-        draft={draft}
-        highlightedFields={highlightedFields}
-        extractionSource={extractionSource}
-        rawText={capture.raw_text}
-        locale={locale}
-        t={{
-          reviewForm: t.reviewForm,
-          connectionError: t.connectionError,
-          unnamed: t.unnamed,
-        }}
-      />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:p-6" data-capture-view>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] font-bold sm:text-3xl">{t.review.title}</h1>
+        <Link href="/inbox" className={accentLinkCls}>
+          <BackIcon className="size-5" />
+          {t.review.backToDrafts}
+        </Link>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.15fr]">
+        {/* Original message / media (split pane on desktop, stacked on mobile). */}
+        <aside aria-labelledby="original-message-heading" className="lg:sticky lg:top-24">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <h2 id="original-message-heading" className="font-bold">
+              {t.reviewForm.originalMessage}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t.inbox.sources[capture.source] ?? capture.source}
+            </p>
+            {capture.raw_text ? (
+              <p className="mt-3 whitespace-pre-wrap break-words leading-7">{capture.raw_text}</p>
+            ) : mediaUrl && isImage ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed Storage URL, not optimizable
+              <img
+                src={mediaUrl}
+                alt={t.reviewForm.originalMedia}
+                className="mt-3 max-h-[32rem] w-full rounded-xl border border-border object-contain"
+              />
+            ) : mediaUrl && isAudio ? (
+              <audio controls src={mediaUrl} className="mt-3 w-full" aria-label={t.reviewForm.originalMedia}>
+                <track kind="captions" />
+              </audio>
+            ) : (
+              <p className="mt-3 text-muted-foreground">{t.reviewForm.noMediaPreview}</p>
+            )}
+          </div>
+        </aside>
+
+        <ReviewForm
+          captureId={capture.id}
+          draft={draft}
+          highlightedFields={highlightedFields}
+          confidence={confidence}
+          extractionSource={extractionSource}
+          rawText={null}
+          locale={locale}
+          t={{
+            reviewForm: t.reviewForm,
+            connectionError: t.connectionError,
+            unnamed: t.unnamed,
+          }}
+        />
+      </div>
     </main>
   );
 }

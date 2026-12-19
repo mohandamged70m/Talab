@@ -1,29 +1,62 @@
 @import "tailwindcss";
 
 /*
- * Talab design tokens — shape lock (UI Taste anti-slop):
- * one accent (teal, the established brand color), one warm grey family.
- * Radii: pills = actions/chips, 16px (rounded-2xl) = cards, 12px = inputs.
- * No gradients, no glass cards, no emoji iconography.
+ * Talab design tokens — "دفتر التاجر" (the merchant's ledger).
+ *
+ * Warm paper surfaces, deep teal brand (#0f766e), one distinct hue per order
+ * status, dense operational layouts. Light/dark are driven by CSS variables:
+ *   - no data-theme attribute  -> follow prefers-color-scheme
+ *   - data-theme="light|dark"  -> explicit choice (set pre-paint in layout)
+ *
+ * Physical left/right properties are intentionally never used: the whole
+ * shell is logical-property first (RTL Arabic default, English LTR via toggle).
  */
 :root {
+  /* Teal brand scale (raw palette, identical in both themes). */
+  --teal-50: #f0fdfa;
+  --teal-100: #ccfbf1;
+  --teal-200: #99f6e4;
+  --teal-300: #5eead4;
+  --teal-400: #2dd4bf;
+  --teal-500: #14b8a6;
+  --teal-600: #0d9488;
+  --teal-700: #0f766e;
+  --teal-800: #115e59;
+  --teal-900: #134e4a;
+  --teal-950: #042f2e;
+
+  /* Direction sign for logical horizontal motion (RTL = +1, LTR = -1). */
+  --dir-sign: 1;
+
+  /* Sidebar width (remembered in localStorage, applied pre-paint). */
+  --sidebar-width: 17rem;
+  --topbar-height: 4rem;
+
+  color-scheme: light;
+
+  /* Surfaces & text */
   --background: #faf9f7;
   --foreground: #1c1917;
   --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
   --border: #e7e2d9;
+  --input: #d8d2c7;
   --muted: #f0ece5;
   --muted-foreground: #57534e;
+  --overlay: rgba(28, 25, 23, 0.45);
+
+  /* Brand */
   --accent: #0f766e;
   --accent-hover: #115e59;
   --accent-foreground: #ffffff;
-  /* Tinted surface for active chips/avatars: the accent hue at low
-     saturation instead of a grey, so pressed/selected states read as
-     brand-tinted rather than disabled-looking. */
   --accent-soft: #e3f2ee;
-  /* Semantic feedback hues (notice boxes, status pills, errors) so
-     warn/danger/success/info are defined once, not per component. */
+  --ring: #0f766e;
+
+  /* Semantic feedback */
   --warn: #92400e;
-  --warn-soft: #fffbeb;
+  --warn-soft: #fff7e6;
   --danger: #b91c1c;
   --danger-hover: #991b1b;
   --danger-soft: #fef2f2;
@@ -34,23 +67,176 @@
   --success-foreground: #ffffff;
   --info: #0369a1;
   --info-soft: #e0f2fe;
+
+  /* Order status semantics — one hue per status everywhere. */
+  --status-new: #0f766e;
+  --status-new-soft: #e3f2ee;
+  --status-new-border: #b6e2da;
+  --status-preparing: #b45309;
+  --status-preparing-soft: #fff4e5;
+  --status-preparing-border: #f5d9b8;
+  --status-shipped: #0369a1;
+  --status-shipped-soft: #e0f2fe;
+  --status-shipped-border: #bae0f5;
+  --status-delivered: #15803d;
+  --status-delivered-soft: #e8f7ee;
+  --status-delivered-border: #b7e4c7;
+  --status-cancelled: #b91c1c;
+  --status-cancelled-soft: #fdecec;
+  --status-cancelled-border: #f6c6c6;
+
+  /* Payment semantics */
+  --payment-paid: #15803d;
+  --payment-paid-soft: #e8f7ee;
+  --payment-due: #b45309;
+  --payment-due-soft: #fff4e5;
+
   --selection-bg: #99f6e4;
   --selection-fg: #04211d;
   --lift: 0 1px 2px rgba(28, 25, 23, 0.06), 0 8px 24px rgba(28, 25, 23, 0.08);
-  color-scheme: light;
+}
+
+/* Explicit dark choice. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0c0a09;
+  --foreground: #f5f5f4;
+  --card: #1c1917;
+  --card-foreground: #f5f5f4;
+  --popover: #1c1917;
+  --popover-foreground: #f5f5f4;
+  --border: #2c2825;
+  --input: #3d3732;
+  --muted: #26221f;
+  --muted-foreground: #b3ada4;
+  --overlay: rgba(0, 0, 0, 0.62);
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-foreground: #04211d;
+  --accent-soft: #0b2e2a;
+  --ring: #2dd4bf;
+
+  --warn: #fcd34d;
+  --warn-soft: #3a2a08;
+  --danger: #fca5a5;
+  --danger-hover: #f87171;
+  --danger-soft: #3b0d0d;
+  --danger-foreground: #450a0a;
+  --success: #4ade80;
+  --success-hover: #86efac;
+  --success-soft: #0b2a16;
+  --success-foreground: #052e16;
+  --info: #7dd3fc;
+  --info-soft: #0b2a3d;
+
+  --status-new: #5eead4;
+  --status-new-soft: #0b2e2a;
+  --status-new-border: #115e59;
+  --status-preparing: #fcd34d;
+  --status-preparing-soft: #3a2a08;
+  --status-preparing-border: #6b4a10;
+  --status-shipped: #7dd3fc;
+  --status-shipped-soft: #0b2a3d;
+  --status-shipped-border: #0c4a6e;
+  --status-delivered: #4ade80;
+  --status-delivered-soft: #0b2a16;
+  --status-delivered-border: #166534;
+  --status-cancelled: #fca5a5;
+  --status-cancelled-soft: #3b0d0d;
+  --status-cancelled-border: #7f1d1d;
+
+  --payment-paid: #4ade80;
+  --payment-paid-soft: #0b2a16;
+  --payment-due: #fcd34d;
+  --payment-due-soft: #3a2a08;
+
+  --selection-bg: #0f766e;
+  --selection-fg: #ffffff;
+  --lift: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* System dark (unless the seller explicitly chose light). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+
+    --background: #0c0a09;
+    --foreground: #f5f5f4;
+    --card: #1c1917;
+    --card-foreground: #f5f5f4;
+    --popover: #1c1917;
+    --popover-foreground: #f5f5f4;
+    --border: #2c2825;
+    --input: #3d3732;
+    --muted: #26221f;
+    --muted-foreground: #b3ada4;
+    --overlay: rgba(0, 0, 0, 0.62);
+
+    --accent: #2dd4bf;
+    --accent-hover: #5eead4;
+    --accent-foreground: #04211d;
+    --accent-soft: #0b2e2a;
+    --ring: #2dd4bf;
+
+    --warn: #fcd34d;
+    --warn-soft: #3a2a08;
+    --danger: #fca5a5;
+    --danger-hover: #f87171;
+    --danger-soft: #3b0d0d;
+    --danger-foreground: #450a0a;
+    --success: #4ade80;
+    --success-hover: #86efac;
+    --success-soft: #0b2a16;
+    --success-foreground: #052e16;
+    --info: #7dd3fc;
+    --info-soft: #0b2a3d;
+
+    --status-new: #5eead4;
+    --status-new-soft: #0b2e2a;
+    --status-new-border: #115e59;
+    --status-preparing: #fcd34d;
+    --status-preparing-soft: #3a2a08;
+    --status-preparing-border: #6b4a10;
+    --status-shipped: #7dd3fc;
+    --status-shipped-soft: #0b2a3d;
+    --status-shipped-border: #0c4a6e;
+    --status-delivered: #4ade80;
+    --status-delivered-soft: #0b2a16;
+    --status-delivered-border: #166534;
+    --status-cancelled: #fca5a5;
+    --status-cancelled-soft: #3b0d0d;
+    --status-cancelled-border: #7f1d1d;
+
+    --payment-paid: #4ade80;
+    --payment-paid-soft: #0b2a16;
+    --payment-due: #fcd34d;
+    --payment-due-soft: #3a2a08;
+
+    --selection-bg: #0f766e;
+    --selection-fg: #ffffff;
+    --lift: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-soft: var(--accent-soft);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
@@ -63,60 +249,105 @@
   --color-success-foreground: var(--success-foreground);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-status-new: var(--status-new);
+  --color-status-new-soft: var(--status-new-soft);
+  --color-status-new-border: var(--status-new-border);
+  --color-status-preparing: var(--status-preparing);
+  --color-status-preparing-soft: var(--status-preparing-soft);
+  --color-status-preparing-border: var(--status-preparing-border);
+  --color-status-shipped: var(--status-shipped);
+  --color-status-shipped-soft: var(--status-shipped-soft);
+  --color-status-shipped-border: var(--status-shipped-border);
+  --color-status-delivered: var(--status-delivered);
+  --color-status-delivered-soft: var(--status-delivered-soft);
+  --color-status-delivered-border: var(--status-delivered-border);
+  --color-status-cancelled: var(--status-cancelled);
+  --color-status-cancelled-soft: var(--status-cancelled-soft);
+  --color-status-cancelled-border: var(--status-cancelled-border);
+  --color-payment-paid: var(--payment-paid);
+  --color-payment-paid-soft: var(--payment-paid-soft);
+  --color-payment-due: var(--payment-due);
+  --color-payment-due-soft: var(--payment-due-soft);
+  --color-teal-50: var(--teal-50);
+  --color-teal-100: var(--teal-100);
+  --color-teal-200: var(--teal-200);
+  --color-teal-300: var(--teal-300);
+  --color-teal-400: var(--teal-400);
+  --color-teal-500: var(--teal-500);
+  --color-teal-600: var(--teal-600);
+  --color-teal-700: var(--teal-700);
+  --color-teal-800: var(--teal-800);
+  --color-teal-900: var(--teal-900);
+  --color-teal-950: var(--teal-950);
   --shadow-lift: var(--lift);
-  --font-sans: var(--font-arabic);
+  --font-sans: var(--font-arabic), "IBM Plex Sans Arabic", "Noto Kufi Arabic", Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0c0a09;
-    --foreground: #f5f5f4;
-    --card: #1c1917;
-    --border: #292524;
-    --muted: #292524;
-    --muted-foreground: #a8a29e;
-    --accent: #2dd4bf;
-    --accent-hover: #5eead4;
-    --accent-foreground: #04211d;
-    --accent-soft: #0b2e2a;
-    --warn: #fcd34d;
-    --warn-soft: #451a03;
-    --danger: #fca5a5;
-    --danger-hover: #f87171;
-    --danger-soft: #450a0a;
-    --danger-foreground: #450a0a;
-    --success: #4ade80;
-    --success-hover: #86efac;
-    --success-soft: #052e16;
-    --success-foreground: #052e16;
-    --info: #7dd3fc;
-    --info-soft: #082f49;
-    --lift: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
-    color-scheme: dark;
-  }
+/* LTR is the only mode that flips the horizontal motion sign. */
+html[dir="ltr"] {
+  --dir-sign: -1;
+}
+
+/* Collapsible desktop sidebar: width is shared by the sidebar and the
+   content column (which pads its inline-start by --sidebar-width). */
+:root[data-sidebar="collapsed"] {
+  --sidebar-width: 4.75rem;
+}
+[data-sidebar="collapsed"] aside [data-sidebar-hide] {
+  display: none;
+}
+[data-sidebar="collapsed"] aside [data-sidebar-link] {
+  justify-content: center;
+  padding-inline: 0;
+}
+[data-sidebar="collapsed"] aside [data-sidebar-capture] {
+  width: 3rem;
+  padding-inline: 0;
+  justify-content: center;
+}
+[data-sidebar="collapsed"] aside [data-sidebar-brand] {
+  justify-content: center;
+  padding-inline: 0;
 }
 
 html {
-  /* Sticky header must never cover a focused element (WCAG focus-not-obscured). */
-  scroll-padding-top: 5rem;
+  /* Sticky top bars must never cover a focused element (WCAG focus-not-obscured). */
+  scroll-padding-top: 5.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 @media (max-width: 1023px) {
   html {
     /* Dock + the stuck composer/review bar stack above it, so focused
        elements scroll clear of both. */
-    scroll-padding-bottom: 11rem;
+    scroll-padding-bottom: 13rem;
+  }
+  /* Leave clearance for the floating capture pill, except on full-height
+     capture/review screens where the composer takes that space instead. */
+  #main-content:not(:has([data-capture-view])) {
+    padding-bottom: calc(8.25rem + env(safe-area-inset-bottom));
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-arabic), Arial, Helvetica, sans-serif;
+  font-family: var(--font-arabic), "IBM Plex Sans Arabic", Arial, Helvetica, sans-serif;
+  line-height: 1.65;
+  letter-spacing: 0;
+  font-feature-settings: "kern";
   /* No phantom horizontal scroll from long words/numbers on small screens.
      `clip` (unlike hidden) does not break position: sticky. */
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.35;
 }
 
 h1,
@@ -129,22 +360,61 @@ h2 {
   color: var(--selection-fg);
 }
 
-@media (prefers-color-scheme: dark) {
-  ::selection {
-    background: var(--accent);
-    color: var(--accent-foreground);
+/* Visible keyboard focus on every interactive element (Web Guidelines). */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* No double-tap-zoom delay on taps. */
+a,
+button,
+input,
+select,
+textarea,
+label,
+[role="button"],
+[role="menuitem"] {
+  touch-action: manipulation;
+}
+
+/* Native select chevron in logical positions. */
+select {
+  appearance: none;
+}
+
+/* Radix / sheet / dialog motion (opacity + scale only: direction-neutral). */
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
-/* Palette-tinted, unobtrusive scrollbars (browser default avoided). */
-html {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* One authored entrance for chat messages: a short rise + fade from the
-   visible default (exponential ease-out). The reduced-motion block below
-   neutralizes it. */
+@keyframes sheet-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(var(--dir-sign) * 100%));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -156,24 +426,79 @@ html {
   }
 }
 
+.animate-overlay-in {
+  animation: overlay-in 0.16s ease-out both;
+}
+
+.animate-dialog-in {
+  animation: dialog-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-in {
+  animation: sheet-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-rise {
-  animation: rise-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Visible keyboard focus on every interactive element (Web Guidelines). */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* Command palette (cmdk) surface. */
+[cmdk-input] {
+  outline: none;
+  caret-color: var(--accent);
 }
 
-/* No double-tap-zoom delay on taps. */
-a,
-button,
-input,
-select,
-textarea,
-label {
-  touch-action: manipulation;
+[cmdk-input]:focus-visible {
+  outline: none;
+}
+
+[cmdk-group-heading] {
+  padding: 0.5rem 0.75rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted-foreground);
+}
+
+[cmdk-item] {
+  display: flex;
+  min-height: 2.75rem;
+  cursor: pointer;
+  user-select: none;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--foreground);
+}
+
+[cmdk-item][data-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+[cmdk-item][data-disabled="true"] {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* Sonner inherits the app font and token surfaces. */
+[data-sonner-toaster] {
+  font-family: inherit;
+}
+
+@media print {
+  aside,
+  header,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+  #main-content {
+    padding: 0 !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

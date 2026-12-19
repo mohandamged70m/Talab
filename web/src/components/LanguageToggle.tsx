@@ -2,10 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/lib/i18n";
-
-// Literal copy of LOCALE_COOKIE from lib/i18n: value-importing that module
-// here would pull its server-only next/headers import into the client bundle.
-const LOCALE_COOKIE = "talab-locale";
+import { persistLocaleCookie } from "@/lib/preferences";
 
 /**
  * AR/EN switcher: persists the choice in a cookie (so server components
@@ -15,15 +12,17 @@ const LOCALE_COOKIE = "talab-locale";
 export default function LanguageToggle({
   locale,
   ariaLabel,
+  className,
 }: {
   locale: Locale;
   ariaLabel: string;
+  className?: string;
 }) {
   const router = useRouter();
   const next: Locale = locale === "ar" ? "en" : "ar";
 
   function toggle() {
-    document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    persistLocaleCookie(next);
     router.refresh();
   }
 
@@ -32,7 +31,8 @@ export default function LanguageToggle({
       type="button"
       onClick={toggle}
       aria-label={ariaLabel}
-      className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-sm font-bold transition-colors duration-150 hover:border-accent hover:text-accent motion-reduce:transition-none"
+      title={ariaLabel}
+      className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-3.5 text-sm font-bold text-foreground transition-colors duration-150 hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${className ?? ""}`}
     >
       <span lang={next === "en" ? "en" : "ar"} translate="no">
         {next === "en" ? "EN" : "عربي"}

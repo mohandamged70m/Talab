@@ -18,6 +18,26 @@ export const STATUS_FLOW: Record<OrderStatus, OrderStatus[]> = {
 export const CaptureStatusSchema = z.enum(["pending", "confirmed", "discarded"]);
 export type CaptureStatus = z.infer<typeof CaptureStatusSchema>;
 
+export const PaymentStatusSchema = z.enum(["unpaid", "paid"]);
+export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
+
+/** Normalized payment methods stored on orders.payment_method. */
+export const PaymentMethodCodeSchema = z.enum(["cod", "cash", "transfer", "wallet", "other"]);
+export type PaymentMethodCode = z.infer<typeof PaymentMethodCodeSchema>;
+
+/** Map free-text payment hints (Arabic/English chat wording) to a code. */
+export function normalizePaymentMethodCode(hint: string | null | undefined): PaymentMethodCode {
+  const t = (hint ?? "").trim().toLowerCase();
+  if (!t) return "cod";
+  if (/cod|cash on delivery|عند الاستلام|الدفع عند|كاش عند|عند التسليم/.test(t)) return "cod";
+  if (/transfer|bank|تحويل|بنك/.test(t)) return "transfer";
+  if (/wallet|vodafone|orange|فودافون|محفظة|انستاباي|instapay/.test(t)) return "wallet";
+  if (/cash|كاش|نقد/.test(t)) return "cash";
+  return "other";
+}
+
+export const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
 export const CaptureSourceSchema = z.enum(["text", "share_target", "image", "audio"]);
 export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 
@@ -55,6 +75,8 @@ export const ConfirmCaptureInputSchema = z.object({
   delivery_fee: z.number().nonnegative().default(0),
   delivery_notes: z.string().nullable().default(null),
   payment_hint: z.string().nullable().default(null),
+  payment_method_code: PaymentMethodCodeSchema.nullable().optional(),
+  delivery_date: IsoDateSchema.nullable().optional(),
 });
 export type ConfirmCaptureInput = z.input<typeof ConfirmCaptureInputSchema>;
 
@@ -63,6 +85,9 @@ export const UpdateOrderInputSchema = z
     delivery_fee: z.number().nonnegative().optional(),
     notes: z.string().nullable().optional(),
     payment_method: z.string().nullable().optional(),
+    payment_status: PaymentStatusSchema.optional(),
+    paid_at: z.string().nullable().optional(),
+    delivery_date: IsoDateSchema.nullable().optional(),
   })
   .strict();
 export type UpdateOrderInput = z.input<typeof UpdateOrderInputSchema>;
@@ -80,6 +105,7 @@ export const UpdateCustomerInputSchema = z
     name: z.string().nullable().optional(),
     default_address: z.string().nullable().optional(),
     notes: z.string().nullable().optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   })
   .strict();
 export type UpdateCustomerInput = z.input<typeof UpdateCustomerInputSchema>;

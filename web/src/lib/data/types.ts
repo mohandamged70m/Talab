@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/database.types";
-import type { CaptureSource, CaptureStatus, OrderStatus } from "./schemas";
+import type { CaptureSource, CaptureStatus, OrderStatus, PaymentStatus } from "./schemas";
 
 type Tables = Database["public"]["Tables"];
 type Views = Database["public"]["Views"];
@@ -71,6 +71,9 @@ export interface OrderBoardRow {
   delivery_fee: number;
   notes: string | null;
   payment_method: string | null;
+  payment_status: PaymentStatus;
+  paid_at: string | null;
+  delivery_date: string | null;
   created_at: string;
   updated_at: string;
   customer: CustomerSummary | null;
@@ -111,6 +114,9 @@ export interface CustomerOrderRow {
   delivery_fee: number;
   notes: string | null;
   payment_method: string | null;
+  payment_status: PaymentStatus;
+  paid_at: string | null;
+  delivery_date: string | null;
   created_at: string;
   items: OrderItemView[];
   items_subtotal: number;
@@ -134,6 +140,38 @@ export interface DailySummary {
   revenueOrdersCount: number;
   topItems: Array<{ name: string; quantity: number }>;
   repeatCustomers: Array<{ id: string; name: string | null; phone_e164: string }>;
+  /** Cash marked collected today (paid_at today), EGP. */
+  collectedToday: number;
+  /** Sum of totals for unpaid COD orders (not cancelled), EGP. */
+  codOutstanding: number;
+  codOrders: Array<{ id: string; customerName: string | null; phone: string | null; total: number }>;
+  /** Items to prepare from new/preparing orders, aggregated by name+variant. */
+  prepItems: Array<{ name: string; variant: string | null; quantity: number }>;
+  /** Orders whose delivery_date is tomorrow (Cairo). */
+  tomorrowDeliveries: Array<{ id: string; customerName: string | null; total: number; status: OrderStatus }>;
+}
+
+export interface DashboardAttentionItem {
+  kind: "draft" | "stuck" | "unpaid" | "awaiting_reply";
+  orderId?: string;
+  captureId?: string;
+  customerId?: string | null;
+  title: string;
+  detail: string;
+  href: string;
+  at: string;
+}
+
+export interface DashboardData {
+  newToday: number;
+  awaitingConfirmation: number;
+  outForDelivery: number;
+  collectedToday: number;
+  codOutstanding: number;
+  codCount: number;
+  attention: DashboardAttentionItem[];
+  trend14: Array<{ date: string; orders: number }>;
+  topProducts14: Array<{ name: string; quantity: number }>;
 }
 
 export type ActionResult<T = undefined> =

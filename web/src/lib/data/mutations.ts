@@ -10,7 +10,9 @@ import {
   ConfirmCaptureInputSchema,
   CustomerIdSchema,
   OrderIdSchema,
+  normalizePaymentMethodCode,
   OrderStatusSchema,
+  PaymentStatusSchema,
   SellerSetupInputSchema,
   STATUS_FLOW,
   UpdateCustomerInputSchema,
@@ -140,12 +142,16 @@ export async function updateCustomer(
     name?: string | null;
     default_address?: string | null;
     notes?: string | null;
+    tags?: string[];
   } = {};
   if (input.name !== undefined) patch.name = cleanText(input.name);
   if (input.default_address !== undefined) {
     patch.default_address = cleanText(input.default_address);
   }
   if (input.notes !== undefined) patch.notes = cleanText(input.notes);
+  if (input.tags !== undefined) {
+    patch.tags = [...new Set(input.tags.map((t) => cleanText(t) ?? "").filter(Boolean))].slice(0, 20);
+  }
   if (Object.keys(patch).length === 0) return;
 
   const { data, error } = await db()
@@ -341,7 +347,9 @@ export async function confirmCapture(
         status: "new",
         delivery_fee: input.delivery_fee,
         notes: cleanText(input.delivery_notes),
-        payment_method: cleanText(input.payment_hint),
+        payment_method:
+          input.payment_method_code ?? normalizePaymentMethodCode(input.payment_hint),
+        delivery_date: input.delivery_date ?? null,
         source_capture_id: input.captureId,
       })
       .select("id")
@@ -482,6 +490,56 @@ export async function transitionOrder(
   }
 }
 
+/** Force a status change (undo only): bypasses STATUS_FLOW, still writes history. */
+export async function forceTransitionOrder(
+  sellerId: string,
+  actorClerkId: string,
+  orderId: string,
+  to: OrderStatus,
+): Promise<string> {
+  const sid = requireSellerId(sellerId);
+  if (!actorClerkId) throw new Error("actor_required");
+  OrderIdSchema.parse(orderId);
+  const toStatus = OrderStatusSchema.parse(to);
+  const client = db();
+  const { data: order, error } = await client
+    .from("orders")
+    .select("id, status")
+    .eq("id", orderId)
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (error) throw new Error(`order lookup failed: ${error.message}`);
+  if (!order) throw new Error("order_not_found");
+  const from = order.status as OrderStatus;
+  if (from === toStatus) return from;
+  const { data: updated, error: uErr } = await client
+    .from("orders")
+    .update({ status: toStatus })
+    .eq("id", orderId)
+    .eq("seller_id", sid)
+    .eq("status", from)
+    .select("id");
+  if (uErr) throw new Error(`transition failed: ${uErr.message}`);
+  if (!updated || updated.length === 0) throw new Error(`invalid_transition:${from}->${toStatus}`);
+  const { error: hErr } = await client.from("order_status_history").insert({
+    order_id: orderId,
+    seller_id: sid,
+    from_status: from,
+    to_status: toStatus,
+    actor_id: actorClerkId,
+  });
+  if (hErr) {
+    await client
+      .from("orders")
+      .update({ status: from })
+      .eq("id", orderId)
+      .eq("seller_id", sid)
+      .eq("status", toStatus);
+    throw new Error(`order history create failed: ${hErr.message}`);
+  }
+  return from;
+}
+
 export async function updateOrder(
   sellerId: string,
   orderId: string,
@@ -494,12 +552,27 @@ export async function updateOrder(
     delivery_fee?: number;
     notes?: string | null;
     payment_method?: string | null;
+    payment_status?: string;
+    paid_at?: string | null;
+    delivery_date?: string | null;
   } = {};
   if (input.delivery_fee !== undefined) patch.delivery_fee = input.delivery_fee;
   if (input.notes !== undefined) patch.notes = cleanText(input.notes);
   if (input.payment_method !== undefined) {
     patch.payment_method = cleanText(input.payment_method);
   }
+  if (input.payment_status !== undefined) {
+    patch.payment_status = input.payment_status;
+    patch.paid_at =
+      input.paid_at !== undefined
+        ? input.paid_at
+        : input.payment_status === "paid"
+          ? new Date().toISOString()
+          : null;
+  } else if (input.paid_at !== undefined) {
+    patch.paid_at = input.paid_at;
+  }
+  if (input.delivery_date !== undefined) patch.delivery_date = input.delivery_date;
   if (Object.keys(patch).length === 0) return;
 
   const { data, error } = await db()
@@ -559,6 +632,187 @@ export async function deleteOrder(sellerId: string, orderId: string): Promise<bo
     .select("id");
   if (error) throw new Error(`order delete failed: ${error.message}`);
   return (data?.length ?? 0) > 0;
+}
+
+
+// ------------------------------------------------------------- dashboard ops
+
+/** Mark an order paid/unpaid. Paid stamps paid_at=now unless provided. */
+export async function setOrderPayment(
+  sellerId: string,
+  orderId: string,
+  rawStatus: string,
+): Promise<void> {
+  const sid = requireSellerId(sellerId);
+  OrderIdSchema.parse(orderId);
+  const status = PaymentStatusSchema.parse(rawStatus);
+  const patch: { payment_status: string; paid_at: string | null } = {
+    payment_status: status,
+    paid_at: status === "paid" ? new Date().toISOString() : null,
+  };
+  const { data, error } = await db()
+    .from("orders")
+    .update(patch)
+    .eq("id", orderId)
+    .eq("seller_id", sid)
+    .select("id");
+  if (error) throw new Error(`order payment update failed: ${error.message}`);
+  if (!data || data.length === 0) throw new Error("order_not_found");
+}
+
+/** Bulk status move: attempts each transition, reports per-order failures. */
+export async function bulkTransitionOrders(
+  sellerId: string,
+  actorClerkId: string,
+  orderIds: string[],
+  to: OrderStatus,
+): Promise<{ ok: string[]; failed: Array<{ id: string; error: string }> }> {
+  const target = OrderStatusSchema.parse(to);
+  const ok: string[] = [];
+  const failed: Array<{ id: string; error: string }> = [];
+  for (const id of [...new Set(orderIds)].slice(0, 100)) {
+    try {
+      OrderIdSchema.parse(id);
+      await transitionOrder(sellerId, actorClerkId, id, target);
+      ok.push(id);
+    } catch (e) {
+      failed.push({ id, error: e instanceof Error ? e.message : "unknown" });
+    }
+  }
+  return { ok, failed };
+}
+
+/** Undo a discard: discarded -> pending. */
+export async function restoreCapture(sellerId: string, captureId: string): Promise<void> {
+  const sid = requireSellerId(sellerId);
+  CaptureIdSchema.parse(captureId);
+  const { data, error } = await db()
+    .from("captures")
+    .update({ status: "pending" })
+    .eq("id", captureId)
+    .eq("seller_id", sid)
+    .eq("status", "discarded")
+    .select("id");
+  if (error) throw new Error(`capture restore failed: ${error.message}`);
+  if (!data || data.length === 0) throw new Error("capture_not_discarded");
+}
+
+/** Undo a confirm: delete the created order and return capture to pending. */
+export async function unconfirmCapture(
+  sellerId: string,
+  captureId: string,
+): Promise<{ orderId: string | null }> {
+  const sid = requireSellerId(sellerId);
+  CaptureIdSchema.parse(captureId);
+  const client = db();
+  const { data: order, error: oErr } = await client
+    .from("orders")
+    .select("id, status")
+    .eq("seller_id", sid)
+    .eq("source_capture_id", captureId)
+    .maybeSingle();
+  if (oErr) throw new Error(`unconfirm lookup failed: ${oErr.message}`);
+  if (!order) throw new Error("order_not_found");
+  if (order.status !== "new") throw new Error("order_not_new");
+  const { error: dErr } = await client
+    .from("orders")
+    .delete()
+    .eq("id", order.id)
+    .eq("seller_id", sid);
+  if (dErr) throw new Error(`unconfirm delete failed: ${dErr.message}`);
+  const { data, error } = await client
+    .from("captures")
+    .update({ status: "pending", confirmed_at: null })
+    .eq("id", captureId)
+    .eq("seller_id", sid)
+    .eq("status", "confirmed")
+    .select("id");
+  if (error) throw new Error(`unconfirm capture failed: ${error.message}`);
+  if (!data || data.length === 0) throw new Error("capture_not_confirmed");
+  return { orderId: order.id };
+}
+
+/** Reorder shortcut: prefilled pending capture from the customer's last order. */
+export async function createReorderCapture(
+  sellerId: string,
+  customerId: string,
+): Promise<{ captureId: string }> {
+  const sid = requireSellerId(sellerId);
+  CustomerIdSchema.parse(customerId);
+  const client = db();
+  const { data: customer, error: cErr } = await client
+    .from("customers")
+    .select("id, name, phone_e164, default_address")
+    .eq("id", customerId)
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (cErr) throw new Error(`reorder customer failed: ${cErr.message}`);
+  if (!customer) throw new Error("customer_not_found");
+  const { data: lastOrder, error: oErr } = await client
+    .from("orders")
+    .select(
+      "id, notes, payment_method, delivery_fee, items:order_items(name, quantity, variant, unit_price)",
+    )
+    .eq("seller_id", sid)
+    .eq("customer_id", customerId)
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (oErr) throw new Error(`reorder order failed: ${oErr.message}`);
+  if (!lastOrder) throw new Error("no_previous_order");
+
+  const rawItems = (lastOrder.items ?? []) as Array<{
+    name: string;
+    quantity: number | null;
+    variant: string | null;
+    unit_price: number | null;
+  }>;
+  const lines = rawItems.map(
+    (i) => `${i.name}${i.variant ? ` (${i.variant})` : ""} ×${Number(i.quantity ?? 1)}`,
+  );
+  const rawText = [
+    customer.name ?? "",
+    customer.phone_e164,
+    ...lines,
+    customer.default_address ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const extraction: StoredExtraction = {
+    draft: {
+      customer_name: customer.name,
+      phone: customer.phone_e164,
+      address: customer.default_address,
+      items: rawItems.map((i) => ({
+        name: i.name,
+        quantity: Number(i.quantity ?? 1),
+        variant: i.variant,
+      })),
+      delivery_notes: lastOrder.notes,
+      payment_hint: lastOrder.payment_method,
+      confidence: {},
+      missing_fields: [],
+    },
+    phoneE164: customer.phone_e164,
+    highlightedFields: [],
+    extractionSource: "manual",
+  };
+
+  const { data, error } = await client
+    .from("captures")
+    .insert({
+      seller_id: sid,
+      source: "text",
+      raw_text: rawText,
+      status: "pending",
+      extraction: extraction as unknown as Json,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(`reorder capture create failed: ${error.message}`);
+  return { captureId: data.id };
 }
 
 // ---------------------------------------------------------------------- usage

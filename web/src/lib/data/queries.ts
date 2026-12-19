@@ -2,7 +2,7 @@ import "server-only";
 import { cairoDateKey, cairoDayStartUtc } from "@/lib/dates";
 import { escapeSearchTerm, phoneSearchDigits } from "@/lib/phone";
 import { chunk, db, requireSellerId } from "./client";
-import type { OrderStatus } from "./schemas";
+import type { OrderStatus, PaymentStatus } from "./schemas";
 import type {
   CaptureRecord,
   Customer,
@@ -11,6 +11,7 @@ import type {
   CustomerOrderRow,
   CustomerSummary,
   DailySummary,
+  DashboardData,
   OrderBoardRow,
   OrderDetail,
   OrderItemView,
@@ -43,6 +44,9 @@ interface RawOrderRow {
   delivery_fee: number;
   notes: string | null;
   payment_method: string | null;
+  payment_status?: string | null;
+  paid_at?: string | null;
+  delivery_date?: string | null;
   created_at: string;
   updated_at: string;
   customer: CustomerSummary | null;
@@ -73,6 +77,9 @@ interface RawCustomerOrderRow {
   delivery_fee: number;
   notes: string | null;
   payment_method: string | null;
+  payment_status?: string | null;
+  paid_at?: string | null;
+  delivery_date?: string | null;
   created_at: string;
   items: RawOrderItem[] | null;
 }
@@ -163,7 +170,7 @@ export async function listCustomers(
   const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
   let query = db()
     .from("customers")
-    .select("id, seller_id, name, phone_e164, default_address, notes, created_at, updated_at")
+    .select("id, seller_id, name, phone_e164, default_address, notes, tags, created_at, updated_at")
     .eq("seller_id", sid)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -198,7 +205,7 @@ export async function getCustomerDetail(
   const client = db();
   const { data: customerRow, error } = await client
     .from("customers")
-    .select("id, seller_id, name, phone_e164, default_address, notes, created_at, updated_at")
+    .select("id, seller_id, name, phone_e164, default_address, notes, tags, created_at, updated_at")
     .eq("id", customerId)
     .eq("seller_id", sid)
     .maybeSingle();
@@ -212,7 +219,7 @@ export async function getCustomerDetail(
     const { data, error: oErr } = await client
       .from("orders")
       .select(
-        "id, status, delivery_fee, notes, payment_method, created_at, items:order_items(id, name, quantity, unit_price, variant)",
+        "id, status, delivery_fee, notes, payment_method, payment_status, paid_at, delivery_date, created_at, items:order_items(id, name, quantity, unit_price, variant)",
       )
       .eq("seller_id", sid)
       .eq("customer_id", customerId)
@@ -238,6 +245,9 @@ export async function getCustomerDetail(
       delivery_fee: Number(o.delivery_fee ?? 0),
       notes: o.notes,
       payment_method: o.payment_method,
+      payment_status: (o.payment_status === "paid" ? "paid" : "unpaid") as PaymentStatus,
+      paid_at: o.paid_at ?? null,
+      delivery_date: o.delivery_date ?? null,
       created_at: o.created_at,
       items: (o.items ?? []).map(toItemView),
       items_subtotal: Number(t?.items_subtotal ?? 0),
@@ -280,20 +290,25 @@ async function fetchOrderTotals(
 
 export async function listOrdersBoard(
   sellerId: string,
-  opts: { status?: OrderStatus; q?: string; limit?: number; date?: "today" } = {},
+  opts: { status?: OrderStatus; q?: string; limit?: number; date?: "today"; paymentStatus?: PaymentStatus; codDue?: boolean; deliveryDate?: string } = {},
 ): Promise<OrderBoardRow[]> {
   const sid = requireSellerId(sellerId);
   const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
   let query = db()
     .from("orders")
     .select(
-      "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, created_at, updated_at, customer:customers(id, name, phone_e164, default_address), items:order_items(id, name, quantity, unit_price, variant)",
+      "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, payment_status, paid_at, delivery_date, created_at, updated_at, customer:customers(id, name, phone_e164, default_address), items:order_items(id, name, quantity, unit_price, variant)",
     )
     .eq("seller_id", sid)
     .order("created_at", { ascending: false })
     .limit(limit);
 
   if (opts.status) query = query.eq("status", opts.status);
+  if (opts.paymentStatus) query = query.eq("payment_status", opts.paymentStatus);
+  if (opts.codDue) {
+    query = query.eq("payment_status", "unpaid").eq("payment_method", "cod").neq("status", "cancelled");
+  }
+  if (opts.deliveryDate) query = query.eq("delivery_date", opts.deliveryDate);
   if (opts.date === "today") {
     query = query.gte("created_at", cairoDayStartUtc().toISOString());
   }
@@ -321,6 +336,9 @@ export async function listOrdersBoard(
       delivery_fee: Number(r.delivery_fee ?? 0),
       notes: r.notes,
       payment_method: r.payment_method,
+      payment_status: (r.payment_status === "paid" ? "paid" : "unpaid") as PaymentStatus,
+      paid_at: r.paid_at ?? null,
+      delivery_date: r.delivery_date ?? null,
       created_at: r.created_at,
       updated_at: r.updated_at,
       customer: r.customer ?? null,
@@ -339,7 +357,7 @@ export async function getOrderDetail(
   const { data, error } = await db()
     .from("orders")
     .select(
-      "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, created_at, updated_at, customer:customers(id, name, phone_e164, default_address, notes), items:order_items(id, name, quantity, unit_price, variant), history:order_status_history(id, from_status, to_status, actor_id, changed_at), source_capture:captures(id, status, source, raw_text, created_at)",
+      "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, payment_status, paid_at, delivery_date, created_at, updated_at, customer:customers(id, name, phone_e164, default_address, notes), items:order_items(id, name, quantity, unit_price, variant), history:order_status_history(id, from_status, to_status, actor_id, changed_at), source_capture:captures(id, status, source, raw_text, created_at)",
     )
     .eq("id", orderId)
     .eq("seller_id", sid)
@@ -368,6 +386,9 @@ export async function getOrderDetail(
     delivery_fee: Number(row.delivery_fee ?? 0),
     notes: row.notes,
     payment_method: row.payment_method,
+    payment_status: (row.payment_status === "paid" ? "paid" : "unpaid") as PaymentStatus,
+    paid_at: row.paid_at ?? null,
+    delivery_date: row.delivery_date ?? null,
     created_at: row.created_at,
     updated_at: row.updated_at,
     customer: row.customer ?? null,
@@ -399,7 +420,7 @@ export async function listOrdersForExport(
     let query = db()
       .from("orders")
       .select(
-        "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, created_at, updated_at, customer:customers(id, name, phone_e164, default_address), items:order_items(id, name, quantity, unit_price, variant)",
+        "id, seller_id, customer_id, source_capture_id, status, delivery_fee, notes, payment_method, payment_status, paid_at, delivery_date, created_at, updated_at, customer:customers(id, name, phone_e164, default_address), items:order_items(id, name, quantity, unit_price, variant)",
       )
       .eq("seller_id", sid)
       .order("created_at", { ascending: false })
@@ -424,6 +445,9 @@ export async function listOrdersForExport(
       delivery_fee: Number(r.delivery_fee ?? 0),
       notes: r.notes,
       payment_method: r.payment_method,
+      payment_status: (r.payment_status === "paid" ? "paid" : "unpaid") as PaymentStatus,
+      paid_at: r.paid_at ?? null,
+      delivery_date: r.delivery_date ?? null,
       created_at: r.created_at,
       updated_at: r.updated_at,
       customer: r.customer ?? null,
@@ -499,6 +523,39 @@ export async function getCapture(
 
 // ------------------------------------------------------------------- summary
 
+function addDaysToKey(key: string, days: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  return date.toISOString().slice(0, 10);
+}
+
+interface ReportOrderRow {
+  id: string;
+  status: string;
+  payment_method: string | null;
+  payment_status: string | null;
+  paid_at: string | null;
+  delivery_date: string | null;
+  created_at: string;
+  customer: { name: string | null; phone_e164: string } | null;
+  items?: RawOrderItem[] | null;
+}
+
+const REPORT_SELECT =
+  "id, status, payment_method, payment_status, paid_at, delivery_date, created_at, customer:customers(name, phone_e164), items:order_items(id, name, quantity, unit_price, variant)";
+
+export async function getCaptureMediaUrl(
+  sellerId: string,
+  mediaPath: string | null,
+): Promise<string | null> {
+  if (!mediaPath || !mediaPath.startsWith(`${sellerId}/`)) return null;
+  const { data, error } = await db()
+    .storage.from("inbox-media")
+    .createSignedUrl(mediaPath, 3600);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
 export async function getDailySummary(
   sellerId: string,
   now: Date = new Date(),
@@ -552,6 +609,70 @@ export async function getDailySummary(
       .filter((c): c is { id: string; name: string | null; phone_e164: string } => Boolean(c));
   }
 
+  const tomorrowKey = addDaysToKey(today, 1);
+  const dayStartIso = cairoDayStartUtc(now).toISOString();
+  const client2 = db();
+  const [codRes, prepRes, tomorrowRes, paidTodayRes] = await Promise.all([
+    client2
+      .from("orders")
+      .select(REPORT_SELECT)
+      .eq("seller_id", sid)
+      .eq("payment_status", "unpaid")
+      .eq("payment_method", "cod")
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: true })
+      .limit(200),
+    client2
+      .from("orders")
+      .select(REPORT_SELECT)
+      .eq("seller_id", sid)
+      .in("status", ["new", "preparing"])
+      .order("created_at", { ascending: true })
+      .limit(200),
+    client2
+      .from("orders")
+      .select(REPORT_SELECT)
+      .eq("seller_id", sid)
+      .eq("delivery_date", tomorrowKey)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: true })
+      .limit(200),
+    client2
+      .from("orders")
+      .select("id, paid_at")
+      .eq("seller_id", sid)
+      .eq("payment_status", "paid")
+      .gte("paid_at", dayStartIso)
+      .neq("status", "cancelled")
+      .limit(500),
+  ]);
+  for (const [name, res] of [
+    ["cod orders", codRes],
+    ["prep orders", prepRes],
+    ["tomorrow orders", tomorrowRes],
+    ["paid today orders", paidTodayRes],
+  ] as const) {
+    if (res.error) throw new Error(`${name} failed: ${res.error.message}`);
+  }
+  const codRows = (codRes.data ?? []) as unknown as ReportOrderRow[];
+  const prepRows = (prepRes.data ?? []) as unknown as ReportOrderRow[];
+  const tomorrowRows = (tomorrowRes.data ?? []) as unknown as ReportOrderRow[];
+  const [codTotals, tomorrowTotals, paidTotals] = await Promise.all([
+    fetchOrderTotals(sid, codRows.map((r) => r.id)),
+    fetchOrderTotals(sid, tomorrowRows.map((r) => r.id)),
+    fetchOrderTotals(sid, (paidTodayRes.data ?? []).map((r) => r.id)),
+  ]);
+  const prepMap = new Map<string, { name: string; variant: string | null; quantity: number }>();
+  for (const row of prepRows) {
+    for (const item of row.items ?? []) {
+      const key = `${item.name}::${item.variant ?? ""}`;
+      const existing = prepMap.get(key);
+      const qty = Number(item.quantity ?? 1);
+      if (existing) existing.quantity += qty;
+      else prepMap.set(key, { name: item.name, variant: item.variant ?? null, quantity: qty });
+    }
+  }
+
   return {
     ordersToday: Number(dailyRes.data?.orders_count ?? 0),
     revenueToday: Number(dailyRes.data?.revenue ?? 0),
@@ -561,7 +682,211 @@ export async function getDailySummary(
       quantity: Number(i.quantity_sold ?? 0),
     })),
     repeatCustomers,
+    collectedToday: [...paidTotals.values()].reduce((sum, t) => sum + Number(t?.total ?? 0), 0),
+    codOutstanding: codRows.reduce((sum, r) => sum + Number(codTotals.get(r.id)?.total ?? 0), 0),
+    codOrders: codRows.map((r) => ({
+      id: r.id,
+      customerName: r.customer?.name ?? null,
+      phone: r.customer?.phone_e164 ?? null,
+      total: Number(codTotals.get(r.id)?.total ?? 0),
+    })),
+    prepItems: [...prepMap.values()].sort((a, b) => b.quantity - a.quantity),
+    tomorrowDeliveries: tomorrowRows.map((r) => ({
+      id: r.id,
+      customerName: r.customer?.name ?? null,
+      total: Number(tomorrowTotals.get(r.id)?.total ?? 0),
+      status: r.status as OrderStatus,
+    })),
   };
+}
+
+export async function getDashboard(
+  sellerId: string,
+  now: Date = new Date(),
+): Promise<DashboardData> {
+  const sid = requireSellerId(sellerId);
+  const client = db();
+  const todayKey = cairoDateKey(now);
+  const startKey = addDaysToKey(todayKey, -13);
+  const dayStartIso = cairoDayStartUtc(now).toISOString();
+  const twoHoursAgoIso = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString();
+  const dayAgoIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+
+  const [newTodayRes, awaitingConfirmation, outRes, trendRes, topRes, pendingRes, stuckRes, unpaidRes, paidRes, codRes] =
+    await Promise.all([
+      client
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("seller_id", sid)
+        .eq("status", "new")
+        .gte("created_at", dayStartIso),
+      countPendingCaptures(sid),
+      client
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("seller_id", sid)
+        .eq("status", "shipped"),
+      client
+        .from("daily_order_stats")
+        .select("cairo_date, orders_count")
+        .eq("seller_id", sid)
+        .gte("cairo_date", startKey)
+        .lte("cairo_date", todayKey)
+        .order("cairo_date", { ascending: true })
+        .limit(31),
+      client
+        .from("daily_item_sales")
+        .select("name, quantity_sold")
+        .eq("seller_id", sid)
+        .gte("cairo_date", startKey)
+        .lte("cairo_date", todayKey)
+        .limit(1000),
+      client
+        .from("captures")
+        .select("id, status, source, raw_text, created_at")
+        .eq("seller_id", sid)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      client
+        .from("orders")
+        .select("id, status, updated_at, customer:customers(id, name)")
+        .eq("seller_id", sid)
+        .in("status", ["new", "preparing", "shipped"])
+        .lt("updated_at", dayAgoIso)
+        .order("updated_at", { ascending: true })
+        .limit(10),
+      client
+        .from("orders")
+        .select("id, status, created_at, customer:customers(id, name)")
+        .eq("seller_id", sid)
+        .eq("payment_status", "unpaid")
+        .neq("status", "cancelled")
+        .order("created_at", { ascending: true })
+        .limit(5),
+      client
+        .from("orders")
+        .select("id")
+        .eq("seller_id", sid)
+        .eq("payment_status", "paid")
+        .gte("paid_at", dayStartIso)
+        .neq("status", "cancelled")
+        .limit(500),
+      client
+        .from("orders")
+        .select("id")
+        .eq("seller_id", sid)
+        .eq("payment_status", "unpaid")
+        .eq("payment_method", "cod")
+        .neq("status", "cancelled")
+        .limit(500),
+    ]);
+
+  if (newTodayRes.error) throw new Error(`dashboard new today failed: ${newTodayRes.error.message}`);
+  if (outRes.error) throw new Error(`dashboard out for delivery failed: ${outRes.error.message}`);
+  const newTodayCount = newTodayRes.count ?? 0;
+  const outForDelivery = outRes.count ?? 0;
+
+  for (const [name, res] of [
+    ["trend", trendRes],
+    ["top products", topRes],
+    ["pending captures", pendingRes],
+    ["stuck orders", stuckRes],
+    ["unpaid orders", unpaidRes],
+    ["paid orders", paidRes],
+    ["cod orders", codRes],
+  ] as const) {
+    if (res.error) throw new Error(`dashboard ${name} failed: ${res.error.message}`);
+  }
+
+  const [paidTotals, codTotals] = await Promise.all([
+    fetchOrderTotals(sid, (paidRes.data ?? []).map((r) => r.id)),
+    fetchOrderTotals(sid, (codRes.data ?? []).map((r) => r.id)),
+  ]);
+
+  const byDate = new Map<string, number>();
+  for (const row of trendRes.data ?? []) byDate.set(row.cairo_date, Number(row.orders_count ?? 0));
+  const trend14 = Array.from({ length: 14 }, (_, i) => {
+    const date = addDaysToKey(startKey, i);
+    return { date, orders: byDate.get(date) ?? 0 };
+  });
+
+  const productMap = new Map<string, number>();
+  for (const row of topRes.data ?? []) {
+    productMap.set(row.name, (productMap.get(row.name) ?? 0) + Number(row.quantity_sold ?? 0));
+  }
+  const topProducts14 = [...productMap.entries()]
+    .map(([name, quantity]) => ({ name, quantity }))
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, 5);
+
+  const nameOf = (c: { id: string; name: string | null } | null) => c?.name ?? "";
+  const attention: DashboardData["attention"] = [];
+  for (const c of pendingRes.data ?? []) {
+    const isOld = c.created_at < twoHoursAgoIso;
+    if (isOld) {
+      attention.push({
+        kind: "awaiting_reply",
+        captureId: c.id,
+        title: c.raw_text?.split("\n")[0]?.slice(0, 60) ?? "",
+        detail: c.source,
+        href: `/inbox/${c.id}/review`,
+        at: c.created_at,
+      });
+    }
+  }
+  for (const c of (pendingRes.data ?? []).filter((x) => x.created_at >= twoHoursAgoIso).slice(0, 5)) {
+    attention.push({
+      kind: "draft",
+      captureId: c.id,
+      title: c.raw_text?.split("\n")[0]?.slice(0, 60) ?? "",
+      detail: c.source,
+      href: `/inbox/${c.id}/review`,
+      at: c.created_at,
+    });
+  }
+  for (const o of stuckRes.data ?? []) {
+    const cust = (o as unknown as { customer: { id: string; name: string | null } | null }).customer;
+    attention.push({
+      kind: "stuck",
+      orderId: o.id,
+      customerId: cust?.id ?? null,
+      title: nameOf(cust),
+      detail: o.status,
+      href: `/orders/${o.id}`,
+      at: o.updated_at,
+    });
+  }
+  for (const o of unpaidRes.data ?? []) {
+    const cust = (o as unknown as { customer: { id: string; name: string | null } | null }).customer;
+    attention.push({
+      kind: "unpaid",
+      orderId: o.id,
+      customerId: cust?.id ?? null,
+      title: nameOf(cust),
+      detail: o.status,
+      href: `/orders/${o.id}`,
+      at: o.created_at,
+    });
+  }
+
+  return {
+    newToday: newTodayCount ?? 0,
+    awaitingConfirmation,
+    outForDelivery,
+    collectedToday: [...paidTotals.values()].reduce((sum, t) => sum + Number(t?.total ?? 0), 0),
+    codOutstanding: codRowsSum(codTotals),
+    codCount: (codRes.data ?? []).length,
+    attention,
+    trend14,
+    topProducts14,
+  };
+
+  function codRowsSum(map: Map<string, OrderTotal>): number {
+    let sum = 0;
+    for (const t of map.values()) sum += Number(t?.total ?? 0);
+    return sum;
+  }
 }
 
 // ------------------------------------------------------------------ retention
