@@ -1,0 +1,21 @@
+# Fly.io configuration for the Talab web app.
+# The app itself is the Next.js project in web/; the Dockerfile at the
+# repository root builds it. Committing this file makes Fly.io use it instead
+# of generating its own config.
+
+app = "talab"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "1gb"
