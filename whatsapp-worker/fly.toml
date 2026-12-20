@@ -1,0 +1,22 @@
+# Fly.io config for the WhatsApp (Baileys) worker.
+# Long-running process: no HTTP service, exactly one machine (one WhatsApp
+# socket per number), and a volume for the session keys.
+
+app = "talab-whatsapp"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  WA_DATA_DIR = "/data"
+  TALAB_INGEST_URL = "https://talab.fly.dev/api/ingest/whatsapp"
+
+[[mounts]]
+  source = "wa_data"
+  destination = "/data"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"
