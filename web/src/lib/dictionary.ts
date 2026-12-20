@@ -24,6 +24,35 @@ export function intlLocale(locale: Locale): string {
 }
 
 const ar = {
+  whatsapp: {
+    navLabel: "واتساب",
+    title: "واتساب",
+    subtitle: "اربط رقمك بطلب، وكل رسالة من عميلك توصل تلقائيًا كمسودة جاهزة للمراجعة.",
+    statusNotLinked: "لم يتم الربط بعد",
+    statusConnected: "متصل",
+    statusStale: "الاتصال متوقف",
+    statusQrPending: "بانتظار مسح الكود",
+    statusDisconnected: "غير متصل",
+    statusLoggedOut: "تم تسجيل الخروج",
+    linkedNumber: "الرقم المرتبط",
+    lastSeen: "آخر إشارة من العامل",
+    connectedSince: "متصل منذ",
+    never: "لا يوجد بعد",
+    hintStale: "آخر إشارة من عامل واتساب قديمة. تأكد إن العامل شغال على السيرفر.",
+    hintQrPending: "العامل مستني مسح كود QR من الموبايل (الأجهزة المرتبطة).",
+    hintLoggedOut: "الجهاز اتفصل من واتساب. امسح مجلد الجلسة من الفوليوم، وأعد الربط بكود جديد.",
+    howToTitle: "إزاي تربط واتساب؟",
+    howToSteps: [
+      "شغّل عامل واتساب (whatsapp-worker) على سيرفر دايم التشغيل، ومعاه فوليوم لتخزين الجلسة.",
+      "من السجل (logs) اقرأ كود QR، أو استخدم كود الربط لو ضبطت WA_PAIRING_PHONE.",
+      "على الموبايل: واتساب ← الإعدادات ← الأجهزة المرتبطة ← ربط جهاز.",
+      "كل رسالة من عميل هتنزل هنا كمسودة في صندوق المسودات، جاهزة للمراجعة.",
+    ],
+    inboxHint: "الرسائل بتتحفظ كمسودات، مش أوردرات على طول.",
+    inboxCta: "افتح المسودات",
+    dashboardConnected: "واتساب متصل",
+    dashboardNotConnected: "اربط واتساب",
+  },
   brand: "طلب",
   nav: {
     capture: "التقاط طلب",
@@ -495,6 +524,35 @@ const ar = {
 export type Dictionary = typeof ar;
 
 const en: Dictionary = {
+  whatsapp: {
+    navLabel: "WhatsApp",
+    title: "WhatsApp",
+    subtitle: "Link your number and every customer message arrives as a draft, ready to review.",
+    statusNotLinked: "Not linked yet",
+    statusConnected: "Connected",
+    statusStale: "Connection lost",
+    statusQrPending: "Waiting for QR scan",
+    statusDisconnected: "Disconnected",
+    statusLoggedOut: "Logged out",
+    linkedNumber: "Linked number",
+    lastSeen: "Last worker signal",
+    connectedSince: "Connected since",
+    never: "Never",
+    hintStale: "The WhatsApp worker's last signal is old. Check that it is running on the server.",
+    hintQrPending: "The worker is waiting for you to scan the QR code from your phone (Linked devices).",
+    hintLoggedOut: "The device was unlinked from WhatsApp. Clear the session folder on the volume, then link again.",
+    howToTitle: "How to connect WhatsApp",
+    howToSteps: [
+      "Run the WhatsApp worker (whatsapp-worker) on an always-on server with a volume for the session.",
+      "Read the QR code from its logs, or use the pairing code if WA_PAIRING_PHONE is set.",
+      "On your phone: WhatsApp → Settings → Linked devices → Link a device.",
+      "Every customer message then arrives here as a draft in your inbox, ready to review.",
+    ],
+    inboxHint: "Messages are saved as drafts, not orders.",
+    inboxCta: "Open drafts",
+    dashboardConnected: "WhatsApp connected",
+    dashboardNotConnected: "Connect WhatsApp",
+  },
   brand: "Talab",
   nav: {
     capture: "Capture order",

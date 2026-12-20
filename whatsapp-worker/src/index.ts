@@ -14,10 +14,14 @@ import { loadConfig } from "./config.js";
 import { ProcessedIds } from "./dedupe.js";
 import { forwardMedia, forwardText, type IngestTarget } from "./forward.js";
 import { isDirectChatJid, parseMessage, senderIdentity } from "./parse.js";
+import { reportStatus, type StatusTarget, type WorkerStatus } from "./status.js";
 
 const cfg = loadConfig();
 const logger = P({ level: cfg.logLevel });
 const target: IngestTarget = { url: cfg.ingestUrl, token: cfg.ingestToken };
+const statusTarget: StatusTarget = { url: cfg.statusUrl, token: cfg.ingestToken };
+/** Heartbeat while connected; the web UI treats an older report as stale. */
+const HEARTBEAT_MS = 60_000;
 
 const authDir = join(cfg.dataDir, "auth");
 const dedupeFile = join(cfg.dataDir, "processed.json");
@@ -28,6 +32,31 @@ let queue: Promise<void> = Promise.resolve();
 let reconnectAttempt = 0;
 let reconnectTimer: NodeJS.Timeout | undefined;
 let pairingRequested = false;
+let heartbeat: NodeJS.Timeout | undefined;
+
+/** The linked number, only when Baileys exposes a phone JID (not a LID). */
+function ownPhone(): string | undefined {
+  const id = sock?.user?.id ?? "";
+  if (!id.endsWith("@s.whatsapp.net")) return undefined;
+  const user = id.split("@")[0]?.split(":")[0] ?? "";
+  return /^\d{8,15}$/.test(user) ? `+${user}` : undefined;
+}
+
+/** Fire-and-forget connection report; the phone rides along only while open. */
+function report(status: WorkerStatus): void {
+  void reportStatus(statusTarget, status, status === "connected" ? ownPhone() : null);
+}
+
+function startHeartbeat(): void {
+  clearInterval(heartbeat);
+  heartbeat = setInterval(() => report("connected"), HEARTBEAT_MS);
+  heartbeat.unref();
+}
+
+function stopHeartbeat(): void {
+  clearInterval(heartbeat);
+  heartbeat = undefined;
+}
 
 function enqueue(m: WAMessage): void {
   queue = queue
@@ -123,6 +152,7 @@ async function start(): Promise<void> {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
+      report("qr_pending");
       if (cfg.pairingPhone && !socket.authState.creds.registered && !pairingRequested) {
         pairingRequested = true;
         void socket
@@ -147,6 +177,8 @@ async function start(): Promise<void> {
       reconnectAttempt = 0;
       pairingRequested = false;
       logger.info("WhatsApp connection open");
+      report("connected");
+      startHeartbeat();
     }
 
     if (connection === "close") {
@@ -158,6 +190,8 @@ async function start(): Promise<void> {
         code === DisconnectReason.multideviceMismatch ||
         code === DisconnectReason.connectionReplaced;
       logger.warn({ code, stop }, "WhatsApp connection closed");
+      stopHeartbeat();
+      report(stop ? "logged_out" : "disconnected");
       if (stop) {
         logger.error(
           "Not reconnecting (logged out / forbidden / mismatched / replaced). " +

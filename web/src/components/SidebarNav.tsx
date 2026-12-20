@@ -12,6 +12,7 @@ import {
   DraftIcon,
   OrdersIcon,
   SummaryIcon,
+  WhatsAppIcon,
 } from "./icons";
 
 /**
@@ -23,14 +24,16 @@ export default function SidebarNav({
   t,
   shell,
   mainNavAria,
+  whatsappLabel,
 }: {
   t: Dictionary["nav"];
   shell: Pick<Dictionary["shell"], "home" | "collapseSidebar" | "expandSidebar">;
   mainNavAria: string;
+  whatsappLabel: string;
 }) {
   return (
-    <Suspense fallback={<SidebarLinks t={t} shell={shell} mainNavAria={mainNavAria} pathname={null} collapsed={false} onToggle={() => {}} />}>
-      <SidebarNavInner t={t} shell={shell} mainNavAria={mainNavAria} />
+    <Suspense fallback={<SidebarLinks t={t} shell={shell} mainNavAria={mainNavAria} whatsappLabel={whatsappLabel} pathname={null} collapsed={false} onToggle={() => {}} />}>
+      <SidebarNavInner t={t} shell={shell} mainNavAria={mainNavAria} whatsappLabel={whatsappLabel} />
     </Suspense>
   );
 }
@@ -39,10 +42,12 @@ function SidebarNavInner({
   t,
   shell,
   mainNavAria,
+  whatsappLabel,
 }: {
   t: Dictionary["nav"];
   shell: Pick<Dictionary["shell"], "home" | "collapseSidebar" | "expandSidebar">;
   mainNavAria: string;
+  whatsappLabel: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -72,6 +77,7 @@ function SidebarNavInner({
       t={t}
       shell={shell}
       mainNavAria={mainNavAria}
+      whatsappLabel={whatsappLabel}
       pathname={usePathname()}
       collapsed={collapsed}
       onToggle={toggle}
@@ -83,6 +89,7 @@ function SidebarLinks({
   t,
   shell,
   mainNavAria,
+  whatsappLabel,
   pathname,
   collapsed,
   onToggle,
@@ -90,6 +97,7 @@ function SidebarLinks({
   t: Dictionary["nav"];
   shell: Pick<Dictionary["shell"], "home" | "collapseSidebar" | "expandSidebar">;
   mainNavAria: string;
+  whatsappLabel: string;
   pathname: string | null;
   collapsed: boolean;
   onToggle: () => void;
@@ -103,6 +111,7 @@ function SidebarLinks({
     { href: "/inbox", label: t.drafts, Icon: DraftIcon },
     { href: "/customers", label: t.customers, Icon: CustomersIcon },
     { href: "/summary", label: t.summary, Icon: SummaryIcon },
+    { href: "/whatsapp", label: whatsappLabel, Icon: WhatsAppIcon },
   ];
 
   return (

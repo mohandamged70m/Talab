@@ -39,6 +39,14 @@ Fly.io: `fly launch --dockerfile Dockerfile`, create a volume
 (`fly volumes create wa_data --size 1`), mount it at `/data`, then
 `fly secrets set TALAB_INGEST_URL=... TALAB_INGEST_TOKEN=... WA_DATA_DIR=/data`.
 
+## Connection status
+
+The worker reports its socket state (connected / waiting for QR / disconnected /
+logged out) to the web app's `/api/ingest/whatsapp/status` endpoint, with a
+heartbeat every minute while connected. The Talab UI (`/whatsapp` page, plus a
+chip on the dashboard) shows whether the number is linked; a report older than
+two minutes is shown as lost even if the last one said connected.
+
 ## What gets forwarded
 
 - 1:1 chats only (groups, status, broadcasts and channels are ignored)

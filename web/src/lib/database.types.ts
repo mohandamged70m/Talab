@@ -317,6 +317,44 @@ export type Database = {
           },
         ];
       };
+      whatsapp_connections: {
+        Row: {
+          connected_at: string | null;
+          created_at: string;
+          last_seen_at: string | null;
+          phone_e164: string | null;
+          seller_id: string;
+          status: string;
+          updated_at: string;
+        };
+        Insert: {
+          connected_at?: string | null;
+          created_at?: string;
+          last_seen_at?: string | null;
+          phone_e164?: string | null;
+          seller_id: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          connected_at?: string | null;
+          created_at?: string;
+          last_seen_at?: string | null;
+          phone_e164?: string | null;
+          seller_id?: string;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_connections_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: true;
+            referencedRelation: "sellers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       customer_stats: {

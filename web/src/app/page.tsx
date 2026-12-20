@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { getSessionSeller } from "@/lib/session";
-import { getDashboard } from "@/lib/data/queries";
+import { getDashboard, getWhatsAppConnection } from "@/lib/data/queries";
+import { whatsappConnectionState } from "@/lib/whatsapp";
 import type { DashboardAttentionItem } from "@/lib/data/types";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
@@ -77,7 +78,11 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   }
 
   if (clerkConfigured && supabaseConfigured && session?.ok) {
-    const data = await getDashboard(session.sellerId);
+    const [data, whatsapp] = await Promise.all([
+      getDashboard(session.sellerId),
+      getWhatsAppConnection(session.sellerId),
+    ]);
+    const whatsappConnected = whatsappConnectionState(whatsapp) === "connected";
     const attentionLabel: Record<DashboardAttentionItem["kind"], string> = {
       draft: t.home.attentionDraft,
       stuck: t.home.attentionStuck,
@@ -101,13 +106,26 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
             <h1 className="text-[28px] font-bold sm:text-3xl">{t.home.commandTitle}</h1>
             <p className="mt-1 text-muted-foreground">{t.home.dashboardSubtitle}</p>
           </div>
-          <Link
-            href="/capture"
-            className="inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
-          >
-            <CaptureIcon className="size-5 shrink-0" />
-            {t.home.captureCta}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/whatsapp"
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-150 hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
+                whatsappConnected
+                  ? "border-success/30 bg-success/10 text-success"
+                  : "border-border bg-card text-muted-foreground"
+              }`}
+            >
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
+              {whatsappConnected ? t.whatsapp.dashboardConnected : t.whatsapp.dashboardNotConnected}
+            </Link>
+            <Link
+              href="/capture"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+            >
+              <CaptureIcon className="size-5 shrink-0" />
+              {t.home.captureCta}
+            </Link>
+          </div>
         </div>
 
         {/* Today's key numbers — each tile links to the filtered list behind it. */}

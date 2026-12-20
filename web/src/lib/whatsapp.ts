@@ -53,3 +53,49 @@ export function composeCaptureText(
   const who = [name, phone ? `(${phone})` : ""].filter(Boolean).join(" ");
   return who ? `From WhatsApp: ${who}\n\n${text}` : text;
 }
+
+/** Connection reports the worker sends to /api/ingest/whatsapp/status. */
+export const WHATSAPP_WORKER_STATUSES = ["connected", "qr_pending", "disconnected", "logged_out"] as const;
+export type WhatsAppWorkerStatus = (typeof WHATSAPP_WORKER_STATUSES)[number];
+
+export const WhatsAppStatusPayloadSchema = z.object({
+  status: z.enum(WHATSAPP_WORKER_STATUSES),
+  phone: z
+    .string()
+    .regex(/^\+[1-9]\d{7,14}$/)
+    .optional(),
+});
+export type WhatsAppStatusPayload = z.infer<typeof WhatsAppStatusPayloadSchema>;
+
+/** How long a report is trusted without a new heartbeat. The worker reports on
+ *  every socket event and once a minute while open, so an older row means the
+ *  process died without a clean disconnect. */
+export const WHATSAPP_HEARTBEAT_STALE_MS = 2 * 60_000;
+
+/** Effective state shown in the UI, derived from the stored row. */
+export type WhatsAppConnectionState =
+  | "not_linked"
+  | "connected"
+  | "stale"
+  | "qr_pending"
+  | "logged_out"
+  | "disconnected";
+
+export function whatsappConnectionState(
+  row: { status: string; last_seen_at: string | null } | null,
+  nowMs: number = Date.now(),
+): WhatsAppConnectionState {
+  if (!row) return "not_linked";
+  const seenMs = row.last_seen_at ? Date.parse(row.last_seen_at) : NaN;
+  const fresh = Number.isFinite(seenMs) && nowMs - seenMs <= WHATSAPP_HEARTBEAT_STALE_MS;
+  switch (row.status) {
+    case "connected":
+      return fresh ? "connected" : "stale";
+    case "qr_pending":
+      return fresh ? "qr_pending" : "disconnected";
+    case "logged_out":
+      return "logged_out";
+    default:
+      return "disconnected";
+  }
+}

@@ -18,6 +18,7 @@ import type {
   OrderTotal,
   Seller,
   StoredExtraction,
+  WhatsAppConnection,
 } from "./types";
 
 /**
@@ -112,6 +113,20 @@ export async function getSellerById(sellerId: string): Promise<Seller | null> {
   const { data, error } = await db().from("sellers").select("*").eq("id", sid).maybeSingle();
   if (error) throw new Error(`seller lookup failed: ${error.message}`);
   return (data as Seller | null) ?? null;
+}
+
+// ------------------------------------------------------------------ whatsapp
+
+/** Connection state the WhatsApp worker last reported for this Seller. */
+export async function getWhatsAppConnection(sellerId: string): Promise<WhatsAppConnection | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("whatsapp_connections")
+    .select("*")
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (error) throw new Error(`whatsapp connection lookup failed: ${error.message}`);
+  return (data as WhatsAppConnection | null) ?? null;
 }
 
 // ------------------------------------------------------------------ customers

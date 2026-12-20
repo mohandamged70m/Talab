@@ -4,6 +4,9 @@ import {
   isDirectChatJid,
   jidUser,
   phoneFromJid,
+  WHATSAPP_HEARTBEAT_STALE_MS,
+  whatsappConnectionState,
+  WhatsAppStatusPayloadSchema,
   WhatsAppTextPayloadSchema,
 } from "../whatsapp";
 
@@ -53,6 +56,59 @@ describe("WhatsAppTextPayloadSchema", () => {
     expect(WhatsAppTextPayloadSchema.safeParse({ kind: "text", text: "  " }).success).toBe(false);
     expect(
       WhatsAppTextPayloadSchema.safeParse({ kind: "text", text: "hi", senderPhone: "010" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("whatsappConnectionState", () => {
+  const now = Date.parse("2026-12-20T18:00:00Z");
+  const seen = (agoMs: number) => new Date(now - agoMs).toISOString();
+
+  it("treats a missing row as never linked", () => {
+    expect(whatsappConnectionState(null, now)).toBe("not_linked");
+  });
+
+  it("is connected only while the heartbeat is fresh", () => {
+    expect(whatsappConnectionState({ status: "connected", last_seen_at: seen(30_000) }, now)).toBe(
+      "connected",
+    );
+    expect(
+      whatsappConnectionState(
+        { status: "connected", last_seen_at: seen(WHATSAPP_HEARTBEAT_STALE_MS + 1) },
+        now,
+      ),
+    ).toBe("stale");
+    expect(whatsappConnectionState({ status: "connected", last_seen_at: null }, now)).toBe("stale");
+  });
+
+  it("expires a QR prompt but keeps terminal states", () => {
+    expect(whatsappConnectionState({ status: "qr_pending", last_seen_at: seen(10_000) }, now)).toBe(
+      "qr_pending",
+    );
+    expect(
+      whatsappConnectionState({ status: "qr_pending", last_seen_at: seen(10 * 60_000) }, now),
+    ).toBe("disconnected");
+    expect(
+      whatsappConnectionState({ status: "logged_out", last_seen_at: seen(10 * 60_000) }, now),
+    ).toBe("logged_out");
+    expect(whatsappConnectionState({ status: "disconnected", last_seen_at: seen(1_000) }, now)).toBe(
+      "disconnected",
+    );
+  });
+});
+
+describe("WhatsAppStatusPayloadSchema", () => {
+  it("accepts a status with an optional phone", () => {
+    expect(WhatsAppStatusPayloadSchema.safeParse({ status: "connected" }).success).toBe(true);
+    expect(
+      WhatsAppStatusPayloadSchema.safeParse({ status: "connected", phone: "+201012345678" }).success,
+    ).toBe(true);
+  });
+
+  it("rejects unknown statuses and malformed phones", () => {
+    expect(WhatsAppStatusPayloadSchema.safeParse({ status: "online" }).success).toBe(false);
+    expect(
+      WhatsAppStatusPayloadSchema.safeParse({ status: "connected", phone: "01012345678" }).success,
     ).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import "server-only";
-import type { Json } from "@/lib/database.types";
+import type { Json, TablesInsert } from "@/lib/database.types";
+import type { WhatsAppWorkerStatus } from "@/lib/whatsapp";
 import { cleanText, normalizePhoneE164 } from "@/lib/phone";
 import { monthKey } from "@/lib/usage";
 import { db, requireSellerId } from "./client";
@@ -869,4 +870,38 @@ export async function clearCaptureMedia(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const { error } = await db().from("captures").update({ media_path: null }).in("id", ids);
   if (error) throw new Error(`capture media clear failed: ${error.message}`);
+}
+
+// ------------------------------------------------------------------ whatsapp
+
+/**
+ * Upsert the worker's latest connection report. `last_seen_at` uses the
+ * server's clock (never the worker's) so a skewed worker cannot fake a
+ * heartbeat. `connected_at` marks the start of the current connection rather
+ * than every heartbeat, and a later report that omits the phone keeps the last
+ * known number.
+ */
+export async function recordWhatsAppStatus(
+  sellerId: string,
+  status: WhatsAppWorkerStatus,
+  phoneE164: string | null,
+): Promise<void> {
+  const sid = requireSellerId(sellerId);
+  const now = new Date().toISOString();
+  const { data: existing, error: readError } = await db()
+    .from("whatsapp_connections")
+    .select("status")
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (readError) throw new Error(`whatsapp status read failed: ${readError.message}`);
+
+  const row: TablesInsert<"whatsapp_connections"> = {
+    seller_id: sid,
+    status,
+    last_seen_at: now,
+    ...(phoneE164 ? { phone_e164: phoneE164 } : {}),
+    ...(status === "connected" && existing?.status !== "connected" ? { connected_at: now } : {}),
+  };
+  const { error } = await db().from("whatsapp_connections").upsert(row, { onConflict: "seller_id" });
+  if (error) throw new Error(`whatsapp status write failed: ${error.message}`);
 }

@@ -11,6 +11,7 @@ export type Order = Tables["orders"]["Row"];
 export type OrderItem = Tables["order_items"]["Row"];
 export type OrderStatusHistory = Tables["order_status_history"]["Row"];
 export type UsageCounter = Tables["usage_counters"]["Row"];
+export type WhatsAppConnection = Tables["whatsapp_connections"]["Row"];
 
 export type OrderTotal = Views["order_totals"]["Row"];
 export type CustomerStats = Views["customer_stats"]["Row"];

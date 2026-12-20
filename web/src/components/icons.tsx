@@ -153,6 +153,16 @@ export function MissingIcon({ className }: IconProps) {
   );
 }
 
+/** WhatsApp channel: speech bubble carrying a phone handset. */
+export function WhatsAppIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.5l-4.4 1.3 1.3-4.4a8.5 8.5 0 1 1 15.7-4.4Z" />
+      <path d="M9.2 7.9c.2-.4.6-.5 1-.3l.9 1.4c.2.3.2.6 0 .9l-.6.7c.6 1.3 1.6 2.3 2.9 2.9l.7-.6c.3-.2.6-.2.9 0l1.4.9c.3.3.3.7.1 1-.4.7-1.2 1.1-2 1-3.3-.5-5.9-3.1-6.4-6.4-.1-.5 0-1 .1-1.5Z" />
+    </Base>
+  );
+}
+
 /** Lightbulb: "try a sample order" suggestion. */
 export function SampleIcon({ className }: IconProps) {
   return (

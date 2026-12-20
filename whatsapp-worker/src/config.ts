@@ -1,9 +1,19 @@
 export interface Config {
   ingestUrl: string;
   ingestToken: string;
+  statusUrl: string;
   dataDir: string;
   pairingPhone: string | null;
   logLevel: string;
+}
+
+/** The connection-status endpoint sits next to the ingest one. Exported for
+ *  tests; TALAB_STATUS_URL overrides it when the web app is behind a path
+ *  alias. */
+export function statusUrlFor(ingestUrl: string): string {
+  const url = new URL(ingestUrl);
+  url.pathname = url.pathname.replace(/\/+$/, "") + "/status";
+  return url.toString();
 }
 
 /** Read and validate the worker environment. Throws with a readable message
@@ -26,6 +36,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     ingestUrl,
     ingestToken,
+    statusUrl: env.TALAB_STATUS_URL?.trim() || statusUrlFor(ingestUrl),
     dataDir: env.WA_DATA_DIR?.trim() || "./data",
     pairingPhone,
     logLevel: env.LOG_LEVEL?.trim() || "info",

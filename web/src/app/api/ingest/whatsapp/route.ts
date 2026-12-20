@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { timingSafeEqual } from "node:crypto";
 import { ingest } from "@/lib/ingest";
+import { authenticateWhatsAppWorker } from "@/lib/whatsapp-worker-auth";
 import {
   MAX_AUDIO_BYTES,
   MAX_TEXT_CHARS,
@@ -23,13 +23,6 @@ const MAX_JSON_BYTES = 64 * 1024;
 const INGEST_LIMIT_PER_WINDOW = 60;
 const INGEST_WINDOW_MS = 60_000;
 
-function tokenMatches(header: string | null, expected: string): boolean {
-  const got = (header ?? "").replace(/^Bearer\s+/i, "").trim();
-  const a = Buffer.from(got);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 function optionalField(form: FormData, key: string, maxLength: number): string | undefined {
   const value = form.get(key);
   if (typeof value !== "string") return undefined;
@@ -48,14 +41,9 @@ function optionalField(form: FormData, key: string, maxLength: number): string |
  * identical.
  */
 export async function POST(req: Request) {
-  const token = process.env.WHATSAPP_INGEST_TOKEN;
-  const sellerId = process.env.WHATSAPP_SELLER_ID;
-  if (!token || !sellerId) {
-    return NextResponse.json({ error: "whatsapp_not_configured" }, { status: 503 });
-  }
-  if (!tokenMatches(req.headers.get("authorization"), token)) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const auth = authenticateWhatsAppWorker(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const sellerId = auth.sellerId;
 
   const limited = rateLimit(`whatsapp-ingest:${sellerId}`, INGEST_LIMIT_PER_WINDOW, INGEST_WINDOW_MS);
   if (!limited.ok) {

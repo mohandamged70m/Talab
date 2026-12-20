@@ -221,7 +221,12 @@ function Shell({
         >
           {brandLink}
         </div>
-        <SidebarNav t={t.nav} shell={t.shell} mainNavAria={t.nav.mainNavAria} />
+        <SidebarNav
+          t={t.nav}
+          shell={t.shell}
+          mainNavAria={t.nav.mainNavAria}
+          whatsappLabel={t.whatsapp.navLabel}
+        />
       </aside>
 
       {/* Mobile top bar (below lg): brand + quick palette/theme/account.
