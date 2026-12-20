@@ -117,7 +117,9 @@ export async function getSellerById(sellerId: string): Promise<Seller | null> {
 
 // ------------------------------------------------------------------ whatsapp
 
-/** Connection state the WhatsApp worker last reported for this Seller. */
+/** Connection state the WhatsApp worker last reported for this Seller.
+ *  `whatsapp_connections` ships with a later migration, so a missing table
+ *  degrades to "not linked" instead of failing the dashboard or /whatsapp. */
 export async function getWhatsAppConnection(sellerId: string): Promise<WhatsAppConnection | null> {
   const sid = requireSellerId(sellerId);
   const { data, error } = await db()
@@ -125,7 +127,10 @@ export async function getWhatsAppConnection(sellerId: string): Promise<WhatsAppC
     .select("*")
     .eq("seller_id", sid)
     .maybeSingle();
-  if (error) throw new Error(`whatsapp connection lookup failed: ${error.message}`);
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") return null;
+    throw new Error(`whatsapp connection lookup failed: ${error.message}`);
+  }
   return (data as WhatsAppConnection | null) ?? null;
 }
 
