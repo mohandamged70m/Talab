@@ -31,3 +31,12 @@ Remaining before pilot: add `.env.local` keys (Clerk, Supabase, Gemini), apply
 both Supabase migrations, run live verification (RLS isolation test, Gemini
 eval, Sentry) — see [web/README.md](web/README.md) and each ticket in
 `.scratch/talab-mvp/issues/`.
+
+## WhatsApp ingestion worker
+
+`whatsapp-worker/` is a long-running Baileys listener (Railway/Fly.io) that
+forwards incoming customer WhatsApp messages to `POST /api/ingest/whatsapp`.
+See [whatsapp-worker/README.md](whatsapp-worker/README.md) and
+[ADR-0004](docs/adr/0004-baileys-whatsapp-ingestion.md). The web app needs
+`WHATSAPP_INGEST_TOKEN` + `WHATSAPP_SELLER_ID` (see `web/.env.example`) and the
+`20261220000001_whatsapp_capture_source.sql` migration applied.

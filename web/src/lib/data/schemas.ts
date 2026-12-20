@@ -38,7 +38,7 @@ export function normalizePaymentMethodCode(hint: string | null | undefined): Pay
 
 export const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-export const CaptureSourceSchema = z.enum(["text", "share_target", "image", "audio"]);
+export const CaptureSourceSchema = z.enum(["text", "share_target", "image", "audio", "whatsapp"]);
 export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 
 export const SellerSetupInputSchema = z.object({

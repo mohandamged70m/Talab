@@ -86,7 +86,7 @@ export async function ingest(
   try {
     const created = await insertPendingCapture(sellerId, {
       source,
-      raw_text: input.kind === "text" ? input.text : null,
+      raw_text: input.kind === "text" ? input.text : input.caption ?? null,
       media_path: mediaPath,
     });
     captureId = created.id;

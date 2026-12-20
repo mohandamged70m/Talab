@@ -16,3 +16,7 @@ next-env.d.ts
 .DS_Store
 *.pem
 npm-debug.log*
+
+# WhatsApp worker: session keys are a private key, and build output
+whatsapp-worker/data/
+whatsapp-worker/dist/
