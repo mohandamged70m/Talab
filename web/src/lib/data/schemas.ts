@@ -113,3 +113,32 @@ export type UpdateCustomerInput = z.input<typeof UpdateCustomerInputSchema>;
 export const CaptureIdSchema = z.string().uuid();
 export const OrderIdSchema = z.string().uuid();
 export const CustomerIdSchema = z.string().uuid();
+export const ProductIdSchema = z.string().uuid();
+
+/** Catalog product: one name, optional aliases, one unit price. */
+export const ProductInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  aliases: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  price: z.number().nonnegative().default(0),
+  active: z.boolean().default(true),
+});
+export type ProductInput = z.input<typeof ProductInputSchema>;
+
+/** PATCH input: every field optional, unknown keys rejected. */
+export const ProductUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    aliases: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+    price: z.number().nonnegative().optional(),
+    active: z.boolean().optional(),
+  })
+  .strict();
+export type ProductUpdateInput = z.input<typeof ProductUpdateSchema>;
+
+/** Seller message templates (keys validated against TEMPLATE_KEYS in the DAL). */
+export const UpdateSellerTemplatesInputSchema = z
+  .object({
+    templates: z.record(z.string().max(40), z.string().max(2000)),
+  })
+  .strict();
+export type UpdateSellerTemplatesInput = z.input<typeof UpdateSellerTemplatesInputSchema>;

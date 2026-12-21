@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildConfirmationMessage, buildWhatsAppLink } from "../notifier";
+import {
+  buildConfirmationMessage,
+  buildWhatsAppLink,
+  DEFAULT_MESSAGE_TEMPLATES,
+  parseMessageTemplates,
+  renderMessageTemplate,
+  templateKeyForStatus,
+} from "../notifier";
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, validateMedia } from "../media";
 import { monthKey } from "../usage";
 import { arabicError } from "../error-messages";
@@ -22,6 +29,44 @@ describe("notifier", () => {
     expect(msg).toContain("سارة");
     expect(msg).toContain("عباية × 2");
     expect(msg).toContain("500 ج.م");
+  });
+});
+
+describe("message templates", () => {
+  it("falls back to defaults for missing or blank values", () => {
+    expect(parseMessageTemplates(null)).toEqual(DEFAULT_MESSAGE_TEMPLATES);
+    expect(parseMessageTemplates({ shipped: "  " }).shipped).toBe(
+      DEFAULT_MESSAGE_TEMPLATES.shipped,
+    );
+    expect(parseMessageTemplates({ shipped: "وصل قريباً" }).shipped).toBe("وصل قريباً");
+  });
+
+  it("drops unknown keys", () => {
+    const parsed = parseMessageTemplates({ evil: "x", delivered: "تم التوصيل" });
+    expect(parsed).not.toHaveProperty("evil");
+    expect(parsed.delivered).toBe("تم التوصيل");
+  });
+
+  it("renders placeholders and removes unknown ones", () => {
+    const msg = renderMessageTemplate(
+      "أهلاً {customer}\n{items}\nالإجمالي: {total} ج.م\n{unknown}",
+      {
+        customerName: "منى",
+        items: [{ name: "فستان", quantity: 2 }],
+        total: 700,
+      },
+    );
+    expect(msg).toContain("منى");
+    expect(msg).toContain("- فستان × 2");
+    expect(msg).toContain("700");
+    expect(msg).not.toContain("{unknown}");
+  });
+
+  it("maps order status to the right template", () => {
+    expect(templateKeyForStatus("shipped")).toBe("shipped");
+    expect(templateKeyForStatus("delivered")).toBe("delivered");
+    expect(templateKeyForStatus("new")).toBe("confirmed");
+    expect(templateKeyForStatus("cancelled")).toBe("confirmed");
   });
 });
 

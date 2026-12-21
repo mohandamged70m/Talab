@@ -1,6 +1,6 @@
 # Talab v2 Migration and Cutover Plan
 
-Status: **proposed / awaiting approval**. The migration SQL is written but not applied.
+Status: **migration committed and app cut over**. The SQL lives in `web/supabase/migrations/`; applying it to a live Supabase project follows the cutover window in §4.
 
 - Migration: [`web/supabase/migrations/20261218000002_v2_sellers.sql`](../../web/supabase/migrations/20261218000002_v2_sellers.sql)
 - Preflight (read-only): [`web/supabase/tests/v2_preflight.sql`](../../web/supabase/tests/v2_preflight.sql)

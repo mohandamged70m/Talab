@@ -1,6 +1,6 @@
 # Talab v2 Data Model — Audit, ERD and Schema
 
-Status: **proposed / awaiting approval**. No UI or page code has been changed.
+Status: **implemented** — schema, data-access layer and UI/API cutover have landed; `web/src` uses the v2 names throughout.
 Source of truth for the schema: [`web/supabase/migrations/20261218000002_v2_sellers.sql`](../../web/supabase/migrations/20261218000002_v2_sellers.sql).
 Generated-style shared types: [`web/src/lib/database.types.ts`](../../web/src/lib/database.types.ts).
 

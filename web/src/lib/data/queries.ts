@@ -16,6 +16,7 @@ import type {
   OrderDetail,
   OrderItemView,
   OrderTotal,
+  Product,
   Seller,
   StoredExtraction,
   WhatsAppConnection,
@@ -287,8 +288,43 @@ export async function getCustomerDetail(
   };
 }
 
-// -------------------------------------------------------------------- orders
+// ------------------------------------------------------------------ products
 
+/** Catalog products for one Seller, alphabetical. `activeOnly` feeds the
+ *  review form's price matching; the catalog page lists everything. */
+export async function listProducts(
+  sellerId: string,
+  opts: { q?: string; activeOnly?: boolean; limit?: number } = {},
+): Promise<Product[]> {
+  const sid = requireSellerId(sellerId);
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
+  let query = db()
+    .from("products")
+    .select("*")
+    .eq("seller_id", sid)
+    .order("name", { ascending: true })
+    .limit(limit);
+  if (opts.activeOnly) query = query.eq("active", true);
+  const needle = escapeSearchTerm(opts.q ?? "");
+  if (needle) query = query.ilike("name", `%${needle}%`);
+  const { data, error } = await query;
+  if (error) throw new Error(`products list failed: ${error.message}`);
+  return (data ?? []) as Product[];
+}
+
+export async function getProduct(sellerId: string, productId: string): Promise<Product | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("products")
+    .select("*")
+    .eq("id", productId)
+    .eq("seller_id", sid)
+    .maybeSingle();
+  if (error) throw new Error(`product lookup failed: ${error.message}`);
+  return (data as Product | null) ?? null;
+}
+
+// -------------------------------------------------------------------- orders
 async function fetchOrderTotals(
   sellerId: string,
   orderIds: string[],
@@ -306,6 +342,24 @@ async function fetchOrderTotals(
     for (const row of data ?? []) map.set(row.order_id, row);
   }
   return map;
+}
+
+/** Newest order id for the in-app new-order notifier (one cheap row). */
+export async function getLatestOrder(
+  sellerId: string,
+): Promise<{ id: string; createdAt: string; customerName: string | null } | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("orders")
+    .select("id, created_at, customer:customers(name)")
+    .eq("seller_id", sid)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`latest order lookup failed: ${error.message}`);
+  if (!data) return null;
+  const customer = data.customer as { name: string | null } | null;
+  return { id: data.id, createdAt: data.created_at, customerName: customer?.name ?? null };
 }
 
 export async function listOrdersBoard(

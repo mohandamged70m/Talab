@@ -144,6 +144,47 @@ export type Database = {
           },
         ];
       };
+      products: {
+        Row: {
+          active: boolean;
+          aliases: string[];
+          created_at: string;
+          id: string;
+          name: string;
+          price: number;
+          seller_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          aliases?: string[];
+          created_at?: string;
+          id?: string;
+          name: string;
+          price?: number;
+          seller_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          aliases?: string[];
+          created_at?: string;
+          id?: string;
+          name?: string;
+          price?: number;
+          seller_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "products_seller_id_fkey";
+            columns: ["seller_id"];
+            isOneToOne: false;
+            referencedRelation: "sellers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       order_status_history: {
         Row: {
           actor_id: string;
@@ -323,6 +364,7 @@ export type Database = {
           created_at: string;
           last_seen_at: string | null;
           phone_e164: string | null;
+          qr_code: string | null;
           seller_id: string;
           status: string;
           updated_at: string;
@@ -332,6 +374,7 @@ export type Database = {
           created_at?: string;
           last_seen_at?: string | null;
           phone_e164?: string | null;
+          qr_code?: string | null;
           seller_id: string;
           status?: string;
           updated_at?: string;
@@ -341,6 +384,7 @@ export type Database = {
           created_at?: string;
           last_seen_at?: string | null;
           phone_e164?: string | null;
+          qr_code?: string | null;
           seller_id?: string;
           status?: string;
           updated_at?: string;

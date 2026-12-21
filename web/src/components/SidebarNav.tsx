@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, House } from "lucide-react";
+import { ChevronsLeft, House, Package, Settings } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences";
 import {
@@ -110,6 +110,8 @@ function SidebarLinks({
     { href: "/orders", label: t.orders, Icon: OrdersIcon },
     { href: "/inbox", label: t.drafts, Icon: DraftIcon },
     { href: "/customers", label: t.customers, Icon: CustomersIcon },
+    { href: "/products", label: t.products, Icon: Package },
+    { href: "/settings", label: t.settings, Icon: Settings },
     { href: "/summary", label: t.summary, Icon: SummaryIcon },
     { href: "/whatsapp", label: whatsappLabel, Icon: WhatsAppIcon },
   ];

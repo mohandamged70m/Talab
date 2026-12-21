@@ -3,9 +3,14 @@ import Link from "next/link";
 import TransitionButtons from "@/components/TransitionButtons";
 import DeleteOrderButton from "@/components/DeleteOrderButton";
 import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
-import { getOrderDetail } from "@/lib/data/queries";
+import { getOrderDetail, getSellerById } from "@/lib/data/queries";
 import { STATUS_FLOW } from "@/lib/data/schemas";
-import { buildConfirmationMessage, buildWhatsAppLink } from "@/lib/notifier";
+import {
+  buildWhatsAppLink,
+  parseMessageTemplates,
+  renderMessageTemplate,
+  templateKeyForStatus,
+} from "@/lib/notifier";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount, formatMoneyEGP } from "@/lib/format";
 import { BackIcon } from "@/components/icons";
@@ -40,17 +45,28 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
   }
 
   const customer = order.customer;
-  const waLink = customer?.phone_e164
-    ? buildWhatsAppLink(
-        customer.phone_e164,
-        buildConfirmationMessage({
-          customerName: customer.name,
-          items: order.items,
-          total: order.total,
-          address: customer.default_address,
-        }),
-      )
-    : null;
+  const seller = await getSellerById(session.sellerId);
+  const templates = parseMessageTemplates(seller?.message_templates);
+  const templateKey = templateKeyForStatus(order.status);
+  const waLink =
+    customer?.phone_e164 && order.status !== "cancelled"
+      ? buildWhatsAppLink(
+          customer.phone_e164,
+          renderMessageTemplate(templates[templateKey], {
+            customerName: customer.name,
+            items: order.items,
+            total: order.total,
+            address: customer.default_address,
+            orderShortId: order.id.slice(0, 8),
+          }),
+        )
+      : null;
+  const sendLabel =
+    templateKey === "shipped"
+      ? d.whatsappSendShipped
+      : templateKey === "delivered"
+        ? d.whatsappSendDelivered
+        : d.whatsappSend;
   const statusLabel = STATUS_LABELS[order.status] ?? order.status;
 
   return (
@@ -163,7 +179,7 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
         />
         {waLink && (
           <a href={waLink} target="_blank" rel="noreferrer" className={whatsappCtaCls}>
-            {d.whatsappSend}
+            {sendLabel}
             <span className="sr-only"> ({t.opensInNewTab})</span>
           </a>
         )}

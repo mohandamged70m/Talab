@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import ReviewForm, { type DraftView } from "@/components/ReviewForm";
 import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
-import { getCapture, getCaptureMediaUrl } from "@/lib/data/queries";
+import { getCapture, getCaptureMediaUrl, listProducts } from "@/lib/data/queries";
+import { matchCatalogProduct } from "@/lib/catalog";
 import { manualDraft } from "@/lib/extractor/core";
 import Link from "next/link";
 import { BackIcon } from "@/components/icons";
@@ -32,7 +33,13 @@ async function ReviewPageInner({ params }: { params: Promise<{ id: string }> }) 
 
   const extraction = capture.extraction;
   const fallback = manualDraft().draft;
-  const draft: DraftView = extraction?.draft
+  const products = (await listProducts(session.sellerId, { activeOnly: true })).map((p) => ({
+    id: p.id,
+    name: p.name,
+    aliases: p.aliases ?? [],
+    price: Number(p.price),
+  }));
+  const rawDraft: DraftView = extraction?.draft
     ? {
         customer_name: extraction.draft.customer_name ?? null,
         phone: extraction.draft.phone ?? null,
@@ -42,6 +49,16 @@ async function ReviewPageInner({ params }: { params: Promise<{ id: string }> }) 
         payment_hint: extraction.draft.payment_hint ?? null,
       }
     : (fallback as DraftView);
+  // Prefill line prices from the catalog before the owner ever sees the form;
+  // a price the extraction or owner already set always wins.
+  const draft: DraftView = {
+    ...rawDraft,
+    items: rawDraft.items.map((item) => {
+      if (item.unit_price != null) return item;
+      const match = matchCatalogProduct(item.name, products);
+      return match ? { ...item, unit_price: match.product.price } : item;
+    }),
+  };
   const highlightedFields = extraction?.highlightedFields ?? [];
   const confidence = extraction?.draft?.confidence ?? {};
   const extractionSource = extraction?.extractionSource === "gemini" ? "gemini" : "manual";
@@ -93,6 +110,7 @@ async function ReviewPageInner({ params }: { params: Promise<{ id: string }> }) 
         <ReviewForm
           captureId={capture.id}
           draft={draft}
+          products={products}
           highlightedFields={highlightedFields}
           confidence={confidence}
           extractionSource={extractionSource}

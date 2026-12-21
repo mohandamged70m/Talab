@@ -24,9 +24,9 @@ returns 503 until Clerk + Supabase are configured.
 1. **Clerk**: create an app with Organizations enabled; copy publishable/secret keys.
 2. **Clerk JWT template "supabase"**: Dashboard → JWT templates → New (Supabase),
    so PostgREST receives `sub` = Clerk user id for the RLS policies.
-3. **Supabase**: create a project, then apply `supabase/migrations/20261215000001_init.sql`
-   **and** `20261215000002_atomicity.sql` (one-order-per-Draft unique index +
-   atomic `increment_usage` RPC). Copy URL + anon/service-role keys.
+3. **Supabase**: create a project, then apply every migration in `supabase/migrations/`
+   in filename order (`init` → `atomicity` → `hardening` → `v2_sellers` → `dashboard`
+   → `whatsapp_*` → `catalog`). Copy URL + anon/service-role keys.
    Retention cron: `vercel.json` schedules `/api/cron/retention` daily (set `CRON_SECRET`).
 4. **Verify RLS**: run through `supabase/tests/rls_isolation.sql` with two
    Businesses — each user must see only their own rows (ticket 01 acceptance).
@@ -41,5 +41,10 @@ protobuf format in `src/lib/extractor/prompt.ts` — the legacy OpenAPI-style
 schema returns HTTP 400; see `scripts/probe-gemini.mjs`). The gated live test
 above exercises capture → Gemini draft → confirmed order → transition →
 Daily Summary against the real project and cleans up its Business.
+
+Main pages: `/` dashboard · `/capture` · `/inbox` (+ `/inbox/[id]/review`) ·
+`/orders` (+ `/orders/[id]`) · `/customers` (+ `/customers/[id]`) · `/summary` ·
+`/products` (catalog + prices) · `/settings` (WhatsApp message templates) ·
+`/whatsapp` (worker connection) · `/privacy`.
 
 Planning/architecture source of truth lives in `../docs/` and `../GLOSSARY.md`.

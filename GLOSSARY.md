@@ -44,7 +44,7 @@ _Avoid_: history entry, log (in domain prose)
 
 ## Catalog & money
 
-**Product** (P1):
+**Product**:
 A named item in a **Business**'s catalog with a price and optional aliases, used to price **Order Items**.
 _Avoid_: SKU, item (item alone is ambiguous with **Order Item**)
 

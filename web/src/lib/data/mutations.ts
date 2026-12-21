@@ -2,6 +2,7 @@ import "server-only";
 import type { Json, TablesInsert } from "@/lib/database.types";
 import type { WhatsAppWorkerStatus } from "@/lib/whatsapp";
 import { cleanText, normalizePhoneE164 } from "@/lib/phone";
+import { parseMessageTemplates } from "@/lib/notifier";
 import { monthKey } from "@/lib/usage";
 import { db, requireSellerId } from "./client";
 import { toCaptureRecord } from "./queries";
@@ -14,6 +15,9 @@ import {
   normalizePaymentMethodCode,
   OrderStatusSchema,
   PaymentStatusSchema,
+  ProductIdSchema,
+  ProductInputSchema,
+  ProductUpdateSchema,
   SellerSetupInputSchema,
   STATUS_FLOW,
   UpdateCustomerInputSchema,
@@ -22,11 +26,13 @@ import {
   type ConfirmCaptureInput,
   type CreateSellerInput,
   type OrderStatus,
+  type ProductInput,
+  type ProductUpdateInput,
   type UpdateCustomerInput,
   type UpdateOrderInput,
   type UpdateOrderItemInput,
 } from "./schemas";
-import type { CaptureRecord, Seller, StoredExtraction } from "./types";
+import type { CaptureRecord, Product, Seller, StoredExtraction } from "./types";
 
 /**
  * Write side of the v2 data-access layer. Every mutation is scoped to the
@@ -63,6 +69,22 @@ export async function createSellerForClerk(
   return data as unknown as Seller;
 }
 
+/** Store the editable WhatsApp templates (known keys only, defaults fill blanks). */
+export async function updateSellerMessageTemplates(
+  sellerId: string,
+  rawTemplates: Record<string, string>,
+): Promise<void> {
+  const sid = requireSellerId(sellerId);
+  const templates = parseMessageTemplates(rawTemplates);
+  const { data, error } = await db()
+    .from("sellers")
+    .update({ message_templates: templates as unknown as Json })
+    .eq("id", sid)
+    .select("id");
+  if (error) throw new Error(`seller templates update failed: ${error.message}`);
+  if (!data || data.length === 0) throw new Error("seller_not_found");
+}
+
 // ------------------------------------------------------------------ customers
 
 interface MatchedCustomer {
@@ -71,9 +93,11 @@ interface MatchedCustomer {
 }
 
 /** Match or create a Customer by normalized phone within one Seller
- *  (unique (seller_id, phone_e164)); fills missing name/address from the new
- *  order without overwriting existing ones. Returns null when there is no
- *  usable phone, so an order can exist without a customer link. */
+ *  (unique (seller_id, phone_e164)). The confirmed form is human-reviewed, so
+ *  its name wins over a stale directory name (e.g. an old WhatsApp profile
+ *  name saved on a previous order); a blank address only fills a missing one.
+ *  Returns null when there is no usable phone, so an order can exist without
+ *  a customer link. */
 async function matchOrCreateCustomer(
   sellerId: string,
   input: { name: string | null; phoneE164: string | null; address: string | null },
@@ -92,7 +116,7 @@ async function matchOrCreateCustomer(
     const patch: { name?: string; default_address?: string } = {};
     const name = cleanText(input.name);
     const address = cleanText(input.address);
-    if (!existing.name && name) patch.name = name;
+    if (name && name !== existing.name) patch.name = name;
     if (!existing.default_address && address) patch.default_address = address;
     if (Object.keys(patch).length > 0) {
       const { error: uErr } = await client
@@ -816,6 +840,82 @@ export async function createReorderCapture(
   return { captureId: data.id };
 }
 
+// ------------------------------------------------------------------ products
+
+function cleanAliases(aliases: string[]): string[] {
+  return [...new Set(aliases.map((a) => a.trim()).filter(Boolean))].slice(0, 20);
+}
+
+export async function createProduct(
+  sellerId: string,
+  rawInput: ProductInput,
+): Promise<Product> {
+  const sid = requireSellerId(sellerId);
+  const input = ProductInputSchema.parse(rawInput);
+  const { data, error } = await db()
+    .from("products")
+    .insert({
+      seller_id: sid,
+      name: input.name,
+      aliases: cleanAliases(input.aliases),
+      price: input.price,
+      active: input.active,
+    })
+    .select("*")
+    .single();
+  if (error) {
+    if (error.code === "23505") throw new Error("product_exists");
+    throw new Error(`product create failed: ${error.message}`);
+  }
+  return data as unknown as Product;
+}
+
+export async function updateProduct(
+  sellerId: string,
+  productId: string,
+  rawInput: ProductUpdateInput,
+): Promise<void> {
+  const sid = requireSellerId(sellerId);
+  ProductIdSchema.parse(productId);
+  const input = ProductUpdateSchema.parse(rawInput);
+  const patch: {
+    name?: string;
+    aliases?: string[];
+    price?: number;
+    active?: boolean;
+  } = {};
+  if (input.name !== undefined) patch.name = input.name;
+  if (input.aliases !== undefined) patch.aliases = cleanAliases(input.aliases);
+  if (input.price !== undefined) patch.price = input.price;
+  if (input.active !== undefined) patch.active = input.active;
+  if (Object.keys(patch).length === 0) return;
+
+  const { data, error } = await db()
+    .from("products")
+    .update(patch)
+    .eq("id", productId)
+    .eq("seller_id", sid)
+    .select("id");
+  if (error) {
+    if (error.code === "23505") throw new Error("product_exists");
+    throw new Error(`product update failed: ${error.message}`);
+  }
+  if (!data || data.length === 0) throw new Error("product_not_found");
+}
+
+export async function deleteProduct(sellerId: string, productId: string): Promise<void> {
+  const sid = requireSellerId(sellerId);
+  ProductIdSchema.parse(productId);
+  const { data, error } = await db()
+    .from("products")
+    .delete()
+    .eq("id", productId)
+    .eq("seller_id", sid)
+    .select("id");
+  if (error) throw new Error(`product delete failed: ${error.message}`);
+  if (!data || data.length === 0) throw new Error("product_not_found");
+}
+
 // ---------------------------------------------------------------------- usage
 
 export async function getMonthlyAiCalls(sellerId: string): Promise<number> {
@@ -879,12 +979,14 @@ export async function clearCaptureMedia(ids: string[]): Promise<void> {
  * server's clock (never the worker's) so a skewed worker cannot fake a
  * heartbeat. `connected_at` marks the start of the current connection rather
  * than every heartbeat, and a later report that omits the phone keeps the last
- * known number.
+ * known number. `qr_code` is stored only while the worker waits for a scan and
+ * cleared on every other status, so a linked device never leaves a QR behind.
  */
 export async function recordWhatsAppStatus(
   sellerId: string,
   status: WhatsAppWorkerStatus,
   phoneE164: string | null,
+  qrCode: string | null = null,
 ): Promise<void> {
   const sid = requireSellerId(sellerId);
   const now = new Date().toISOString();
@@ -899,6 +1001,7 @@ export async function recordWhatsAppStatus(
     seller_id: sid,
     status,
     last_seen_at: now,
+    qr_code: status === "qr_pending" ? qrCode : null,
     ...(phoneE164 ? { phone_e164: phoneE164 } : {}),
     ...(status === "connected" && existing?.status !== "connected" ? { connected_at: now } : {}),
   };

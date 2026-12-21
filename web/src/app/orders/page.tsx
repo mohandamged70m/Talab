@@ -16,6 +16,7 @@ import { OrdersIcon } from "@/components/icons";
 import { buttonCls } from "@/components/ui/button";
 import { secondaryCtaCls, warnNoticeCls } from "@/components/ui";
 import { getDictionary, getLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDictionary(await getLocale());
@@ -77,6 +78,22 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
   if (paymentParam) formParams.set("payment", paymentParam);
   if (deliveryDate) formParams.set("delivery", deliveryDate);
 
+  /** Same filters, one status swapped: the quick chips never drop the rest. */
+  const chipHref = (status?: OrderStatus) => {
+    const p = new URLSearchParams(formParams);
+    if (status) p.set("status", status);
+    else p.delete("status");
+    const qs = p.toString();
+    return qs ? `/orders?${qs}` : "/orders";
+  };
+  const chipCls = (active: boolean) =>
+    cn(
+      "inline-flex min-h-8 items-center rounded-full border px-3 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none",
+      active
+        ? "border-accent bg-accent-soft text-accent"
+        : "border-border bg-card hover:border-accent hover:text-accent",
+    );
+
   const clearHref = "/orders";
   const tomorrowKey = (() => {
     const [y, m, d] = cairoDateKey().split("-").map(Number);
@@ -87,12 +104,20 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
     <main className="mx-auto flex w-full max-w-[110rem] flex-col gap-5 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold sm:text-3xl">{o.title}</h1>
-        <a
-          href={`/api/orders/export${activeStatus ? `?status=${activeStatus}` : ""}`}
-          className={secondaryCtaCls}
-        >
-          {o.exportCsv}
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={`/api/orders/export${activeStatus ? `?status=${activeStatus}` : ""}`}
+            className={secondaryCtaCls}
+          >
+            {o.exportCsv}
+          </a>
+          <a
+            href={`/api/orders/export?format=courier${activeStatus ? `&status=${activeStatus}` : ""}`}
+            className={secondaryCtaCls}
+          >
+            {o.exportCourier}
+          </a>
+        </div>
       </div>
 
       {staleDrafts > 0 && (
@@ -105,62 +130,92 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
         </p>
       )}
 
-      <form className="flex flex-wrap items-end gap-2" role="search">
-        <div className="min-w-0 flex-1 basis-52">
-          <label htmlFor="order-search" className="sr-only">
-            {o.searchAria}
-          </label>
-          <Input
-            id="order-search"
-            name="q"
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            defaultValue={sp.q ?? ""}
-            placeholder={o.searchPlaceholder}
-          />
-        </div>
-        <div className="basis-36 sm:basis-auto">
-          <label htmlFor="order-status-filter" className="sr-only">
-            {o.statusFilterAria}
-          </label>
-          <Select id="order-status-filter" name="status" defaultValue={activeStatus ?? ""}>
-            <option value="">{o.allStatuses}</option>
-            {ORDER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="basis-40 sm:basis-auto">
-          <label htmlFor="order-payment-filter" className="sr-only">
-            {o.paymentAny}
-          </label>
-          <Select id="order-payment-filter" name="payment" defaultValue={paymentParam ?? ""}>
-            <option value="">{o.paymentAny}</option>
-            <option value="paid">{o.paymentPaid}</option>
-            <option value="unpaid">{o.paymentUnpaid}</option>
-            <option value="cod_due">{o.paymentCodDue}</option>
-          </Select>
-        </div>
-        <div className="basis-40 sm:basis-auto">
-          <label htmlFor="order-delivery-filter" className="sr-only">
-            {o.deliveryDate}
-          </label>
-          <Input
-            id="order-delivery-filter"
-            name="delivery"
-            type="date"
-            defaultValue={deliveryDate ?? ""}
-            aria-label={o.deliveryDate}
-          />
-        </div>
-        {activeToday && <input type="hidden" name="date" value="today" />}
-        <button type="submit" className={buttonCls({ variant: "primary", size: "md" })}>
-          {o.search}
-        </button>
-      </form>
+      {/* Sticky filter bar: status chips first (the common move), then the
+          search form. Kept within the page margins so it reads as one band. */}
+      <div className="sticky top-14 z-20 -mx-4 flex flex-col gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:top-[var(--topbar-height)]">
+        <nav aria-label={o.statusFilterAria} className="flex flex-wrap gap-1.5">
+          <Link
+            href={chipHref()}
+            aria-current={!activeStatus ? "page" : undefined}
+            className={chipCls(!activeStatus)}
+          >
+            {o.allStatuses}
+          </Link>
+          {ORDER_STATUSES.map((s) => (
+            <Link
+              key={s}
+              href={chipHref(s)}
+              aria-current={activeStatus === s ? "page" : undefined}
+              className={chipCls(activeStatus === s)}
+            >
+              {STATUS_LABELS[s]}
+            </Link>
+          ))}
+        </nav>
+
+        <form
+          role="search"
+          className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]"
+        >
+          <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
+            <label htmlFor="order-search" className="text-xs font-semibold text-muted-foreground">
+              {o.searchAria}
+            </label>
+            <Input
+              id="order-search"
+              name="q"
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              defaultValue={sp.q ?? ""}
+              placeholder={o.searchPlaceholder}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="order-payment-filter"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              {o.paymentFilter}
+            </label>
+            <Select id="order-payment-filter" name="payment" defaultValue={paymentParam ?? ""}>
+              <option value="">{o.paymentAny}</option>
+              <option value="paid">{o.paymentPaid}</option>
+              <option value="unpaid">{o.paymentUnpaid}</option>
+              <option value="cod_due">{o.paymentCodDue}</option>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="order-delivery-filter"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              {o.deliveryDate}
+            </label>
+            <Input
+              id="order-delivery-filter"
+              name="delivery"
+              type="date"
+              defaultValue={deliveryDate ?? ""}
+            />
+          </div>
+          {activeStatus && <input type="hidden" name="status" value={activeStatus} />}
+          {activeToday && <input type="hidden" name="date" value="today" />}
+          <button
+            type="submit"
+            className={`${buttonCls({ variant: "primary", size: "md" })} col-span-2 sm:col-span-1`}
+          >
+            {o.search}
+          </button>
+        </form>
+      </div>
+
+      <p className="text-sm text-muted-foreground">
+        <span className="tabular-nums font-semibold text-foreground">
+          {formatCount(orders.length, locale)}
+        </span>{" "}
+        {o.resultsCount}
+      </p>
 
       {(hasFilters || activeToday) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

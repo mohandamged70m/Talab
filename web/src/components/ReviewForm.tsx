@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { localizedError } from "@/lib/error-messages";
+import { matchCatalogProduct, type CatalogProductLike } from "@/lib/catalog";
+import { normalizePaymentMethodCode } from "@/lib/data/schemas";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatMoneyEGP } from "@/lib/format";
 import { normalizePhoneE164, toWesternDigits } from "@/lib/phone";
@@ -51,6 +54,7 @@ function parseMoneyInput(raw: string): { ok: true; value: number } | { ok: false
 export default function ReviewForm({
   captureId,
   draft,
+  products,
   highlightedFields,
   confidence,
   extractionSource,
@@ -60,6 +64,7 @@ export default function ReviewForm({
 }: {
   captureId: string;
   draft: DraftView;
+  products: CatalogProductLike[];
   highlightedFields: string[];
   confidence?: Record<string, number>;
   extractionSource: "gemini" | "manual";
@@ -75,7 +80,11 @@ export default function ReviewForm({
   const [address, setAddress] = useState(draft.address ?? "");
   const [notes, setNotes] = useState(draft.delivery_notes ?? "");
   const [payment, setPayment] = useState(draft.payment_hint ?? "");
-  const [paymentCode, setPaymentCode] = useState<string>("cod");
+  // Everything the extractor found is prefilled, including the method select;
+  // only fields it could not read are left for the owner to complete.
+  const [paymentCode, setPaymentCode] = useState<string>(() =>
+    normalizePaymentMethodCode(draft.payment_hint),
+  );
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryFee, setDeliveryFee] = useState("");
   const [items, setItems] = useState<FormItem[]>(
@@ -124,6 +133,17 @@ export default function ReviewForm({
 
   function updateItem(i: number, patch: Partial<FormItem>) {
     setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
+  }
+
+  /** On leaving the name field, fill an empty price from the catalog. */
+  function matchPriceOnBlur(i: number) {
+    setItems((prev) =>
+      prev.map((it, idx) => {
+        if (idx !== i || it.unit_price.trim()) return it;
+        const match = matchCatalogProduct(it.name, products);
+        return match ? { ...it, unit_price: String(match.product.price) } : it;
+      }),
+    );
   }
 
   function failField(field: keyof FieldErrors, message: string, focusId: string) {
@@ -380,7 +400,15 @@ export default function ReviewForm({
           {c.itemsLegend}
           {confidenceBadge("items")}
         </legend>
-        {items.map((item, i) => (
+        <Link
+          href="/products"
+          className="self-start text-sm font-semibold text-accent underline-offset-4 hover:underline"
+        >
+          {c.manageCatalog}
+        </Link>
+        {items.map((item, i) => {
+          const catalogMatch = matchCatalogProduct(item.name, products);
+          return (
           <div key={i} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-start gap-2">
               <input
@@ -391,6 +419,7 @@ export default function ReviewForm({
                 placeholder={c.itemNamePlaceholder}
                 value={item.name}
                 onChange={(e) => updateItem(i, { name: e.target.value })}
+                onBlur={() => matchPriceOnBlur(i)}
               />
               <input
                 id={`item-quantity-${i}`}
@@ -443,13 +472,20 @@ export default function ReviewForm({
                 <MissingIcon className="size-5" />
               </button>
             </div>
+            {catalogMatch && (
+              <p className="text-xs font-medium text-accent">
+                {c.catalogMatch}: {catalogMatch.product.name} ·{" "}
+                {formatMoneyEGP(catalogMatch.product.price, locale)}
+              </p>
+            )}
             {priceError?.index === i && (
               <p id={`item-price-error-${i}`} className={fieldErrorCls}>
                 {priceError.message}
               </p>
             )}
           </div>
-        ))}
+          );
+        })}
         {fieldErrors.quantity && (
           <p id="quantity-error" className={fieldErrorCls}>
             {fieldErrors.quantity}

@@ -13,6 +13,7 @@ WhatsApp/Instagram order manager for small sellers in Egypt: turn a shared chat 
 | [docs/planning/data-model.md](docs/planning/data-model.md) | Tables, RLS, normalization, retention |
 | [docs/planning/ai-extraction.md](docs/planning/ai-extraction.md) | AI extraction contract, prompt rules, eval plan |
 | [docs/planning/implementation-plan.md](docs/planning/implementation-plan.md) | Tracer-bullet build order, phases, definition of done |
+| [docs/planning/roadmap.md](docs/planning/roadmap.md) | V1 → V2 → V3 version history, V3 scope, milestones, definition of done |
 | [docs/planning/open-questions.md](docs/planning/open-questions.md) | Grilling log: decisions still open, with recommendations |
 | [docs/adr/](docs/adr/) | Architecture decision records |
 | [.scratch/talab-mvp/issues/](.scratch/talab-mvp/issues/) | Implementation tickets (one file per ticket) |

@@ -9,6 +9,12 @@ const HEADERS: Record<string, string[]> = {
   en: ["Date", "Status", "Customer", "Phone", "Items", "Total (EGP)", "Address", "Payment method", "Notes"],
 };
 
+/** Hand-off sheet for a courier: one row per order, COD amount to collect. */
+const COURIER_HEADERS: Record<string, string[]> = {
+  ar: ["رقم الطلب", "التاريخ", "العميل", "الهاتف", "العنوان", "المنتجات", "مبلغ التحصيل (ج.م)", "ملاحظات", "تاريخ التوصيل"],
+  en: ["Order ID", "Date", "Customer", "Phone", "Address", "Items", "COD amount (EGP)", "Notes", "Delivery date"],
+};
+
 /** CSV cell: quote-escape, and neutralize spreadsheet formula injection. */
 function cell(value: string | number | null | undefined): string {
   if (value == null) return "";
@@ -17,15 +23,19 @@ function cell(value: string | number | null | undefined): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** GET /api/orders/export?status= — CSV download (BOM so Excel reads Arabic).
- *  Total comes from `order_totals`, address from the linked customer. */
+/** GET /api/orders/export?status=&format= — CSV download (BOM so Excel reads
+ *  Arabic). `format=courier` switches to the courier hand-off columns with the
+ *  COD amount to collect. Total comes from `order_totals`, address from the
+ *  linked customer. */
 export async function GET(req: Request) {
   const locale = await getLocale();
   const STATUS_LABELS: Record<string, string> = getDictionary(locale).statuses;
   const session = await getSessionSeller();
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
-  const statusParam = new URL(req.url).searchParams.get("status");
+  const params = new URL(req.url).searchParams;
+  const courier = params.get("format") === "courier";
+  const statusParam = params.get("status");
   const status = statusParam ? OrderStatusSchema.safeParse(statusParam) : null;
   if (status && !status.success) {
     return NextResponse.json({ error: "invalid_status" }, { status: 400 });
@@ -41,30 +51,42 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "export_failed" }, { status: 500 });
   }
 
-  const header = HEADERS[locale];
+  const header = courier ? COURIER_HEADERS[locale] : HEADERS[locale];
   const lines = [header.map(cell).join(",")];
   for (const o of orders) {
     const items = o.items
       .map((i) => `${i.name} × ${i.quantity}${i.variant ? ` (${i.variant})` : ""}`)
       .join(locale === "ar" ? "؛ " : "; ");
-    const cells: Array<string | number | null | undefined> = [
-      new Date(o.created_at).toISOString(),
-      STATUS_LABELS[o.status] ?? o.status,
-      o.customer?.name ?? "",
-      o.customer?.phone_e164 ?? "",
-      items,
-      o.total,
-      o.customer?.default_address ?? "",
-      o.payment_method,
-      o.notes,
-    ];
+    const cells: Array<string | number | null | undefined> = courier
+      ? [
+          o.id.slice(0, 8),
+          new Date(o.created_at).toISOString(),
+          o.customer?.name ?? "",
+          o.customer?.phone_e164 ?? "",
+          o.customer?.default_address ?? "",
+          items,
+          o.payment_status === "paid" ? 0 : o.total,
+          o.notes,
+          o.delivery_date,
+        ]
+      : [
+          new Date(o.created_at).toISOString(),
+          STATUS_LABELS[o.status] ?? o.status,
+          o.customer?.name ?? "",
+          o.customer?.phone_e164 ?? "",
+          items,
+          o.total,
+          o.customer?.default_address ?? "",
+          o.payment_method,
+          o.notes,
+        ];
     lines.push(cells.map(cell).join(","));
   }
 
   return new NextResponse(`\uFEFF${lines.join("\r\n")}`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="talab-orders.csv"`,
+      "content-disposition": `attachment; filename="${courier ? "talab-courier" : "talab-orders"}.csv"`,
     },
   });
 }
