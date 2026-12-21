@@ -39,7 +39,7 @@ export async function POST(req: Request) {
   if (!body.success) return NextResponse.json({ error: "invalid_body" }, { status: 400 });
 
   try {
-    await recordWhatsAppStatus(auth.sellerId, body.data.status, body.data.phone ?? null);
+    await recordWhatsAppStatus(auth.sellerId, body.data.status, body.data.phone ?? null, body.data.qr ?? null);
   } catch (e) {
     console.error("whatsapp status write failed", e);
     return NextResponse.json({ error: "status_write_failed" }, { status: 500 });

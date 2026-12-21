@@ -64,6 +64,8 @@ export const WhatsAppStatusPayloadSchema = z.object({
     .string()
     .regex(/^\+[1-9]\d{7,14}$/)
     .optional(),
+  /** Baileys linking QR while the device is not registered (rotates often). */
+  qr: z.string().trim().min(8).max(2048).optional(),
 });
 export type WhatsAppStatusPayload = z.infer<typeof WhatsAppStatusPayloadSchema>;
 
@@ -98,4 +100,32 @@ export function whatsappConnectionState(
     default:
       return "disconnected";
   }
+}
+
+/** The QR to show in the UI: the stored one, only while the worker is actually
+ *  waiting for a scan on a fresh heartbeat (a rotated-out QR must not linger). */
+export function whatsappQrCode(
+  row: { status: string; last_seen_at: string | null; qr_code?: string | null } | null,
+  nowMs: number = Date.now(),
+): string | null {
+  if (!row?.qr_code) return null;
+  return whatsappConnectionState(row, nowMs) === "qr_pending" ? row.qr_code : null;
+}
+
+/**
+ * The customer name comes from the message when the extractor found one;
+ * otherwise fall back to the WhatsApp sender profile name the worker sent
+ * along. Never invents a name: both sources empty leaves it null.
+ */
+export function withSenderNameFallback<T extends { customer_name: string | null; missing_fields: string[] }>(
+  draft: T,
+  senderName: string | null | undefined,
+): T {
+  const name = senderName?.trim();
+  if (draft.customer_name || !name) return draft;
+  return {
+    ...draft,
+    customer_name: name,
+    missing_fields: draft.missing_fields.filter((f) => f !== "customer_name"),
+  };
 }

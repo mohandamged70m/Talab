@@ -204,7 +204,7 @@ function Shell({
   clerkButtons: React.ReactNode;
 }) {
   return (
-    <AppProviders dir={dir} locale={locale} shell={t.shell} nav={t.nav}>
+    <AppProviders dir={dir} locale={locale} shell={t.shell} nav={t.nav} notifications={t.notifications}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-accent focus:px-5 focus:font-semibold focus:text-accent-foreground"

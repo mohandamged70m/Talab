@@ -13,6 +13,7 @@ import {
 import type { CaptureSource } from "./data/schemas";
 import type { CaptureRecord, StoredExtraction } from "./data/types";
 import { monthlyAiLimit } from "./usage";
+import { withSenderNameFallback } from "./whatsapp";
 
 /** How long an identical text submission counts as a retry/double-tap. */
 const TEXT_DEDUPE_WINDOW_MS = 2 * 60 * 1000;
@@ -52,6 +53,7 @@ export async function ingest(
   source: CaptureSource,
   input: ExtractInput,
   media?: { bytes: Uint8Array; mimeType: string; ext: string },
+  opts?: { fallbackCustomerName?: string },
 ): Promise<IngestResult> {
   // Retry after a lost response (or a double-tap across devices): same text
   // within the window goes back to the original capture instead of creating
@@ -110,7 +112,9 @@ export async function ingest(
     await incrementUsage(sellerId, { aiCalls: 1 });
   }
 
-  const { draft, phoneE164, highlightedFields } = extraction.result;
+  const { draft: extracted, phoneE164, highlightedFields } = extraction.result;
+  // Message name first; the WhatsApp sender name only fills a blank.
+  const draft = withSenderNameFallback(extracted, opts?.fallbackCustomerName);
   const aiResult: StoredExtraction = {
     draft,
     phoneE164,

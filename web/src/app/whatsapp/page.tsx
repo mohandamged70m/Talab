@@ -1,12 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import QRCode from "qrcode";
+import { AutoRefresh } from "@/components/auto-refresh";
 import PageSkeleton from "@/components/PageSkeleton";
 import { ConfigNotice, requireSellerPage } from "@/lib/page-guard";
 import { getWhatsAppConnection } from "@/lib/data/queries";
 import { formatDateTime } from "@/lib/dates";
 import { getDictionary, getLocale } from "@/lib/i18n";
-import { whatsappConnectionState, type WhatsAppConnectionState } from "@/lib/whatsapp";
+import {
+  whatsappConnectionState,
+  whatsappQrCode,
+  type WhatsAppConnectionState,
+} from "@/lib/whatsapp";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDictionary(await getLocale());
@@ -31,6 +37,10 @@ async function WhatsAppPageInner() {
   const w = getDictionary(locale).whatsapp;
   const connection = await getWhatsAppConnection(session.sellerId);
   const state = whatsappConnectionState(connection);
+  const qr = whatsappQrCode(connection);
+  const qrSvg = qr
+    ? await QRCode.toString(qr, { type: "svg", margin: 1, errorCorrectionLevel: "M" })
+    : null;
   const stateLabel: Record<WhatsAppConnectionState, string> = {
     not_linked: w.statusNotLinked,
     connected: w.statusConnected,
@@ -99,6 +109,25 @@ async function WhatsAppPageInner() {
           </p>
         )}
       </section>
+
+      {qrSvg && (
+        <section
+          aria-labelledby="wa-qr-heading"
+          className="flex flex-col items-center gap-3 rounded-2xl border border-warn/30 bg-warn-soft p-5 text-center"
+        >
+          <h2 id="wa-qr-heading" className="font-bold">
+            {w.qrTitle}
+          </h2>
+          <div
+            role="img"
+            aria-label={w.qrAlt}
+            className="rounded-2xl bg-white p-4 [&_svg]:size-52 sm:[&_svg]:size-60"
+            dangerouslySetInnerHTML={{ __html: qrSvg }}
+          />
+          <p className="max-w-md text-sm leading-6">{w.qrHint}</p>
+          <AutoRefresh />
+        </section>
+      )}
 
       <section
         aria-labelledby="wa-howto-heading"

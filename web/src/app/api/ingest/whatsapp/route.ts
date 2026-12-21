@@ -93,6 +93,7 @@ export async function POST(req: Request) {
         "whatsapp",
         { kind, mediaBase64: base64, mimeType: mime, caption: composedCaption },
         { bytes, mimeType: mime, ext: mediaExt(mime, kind) },
+        { fallbackCustomerName: senderName },
       );
       revalidatePath("/inbox");
       return NextResponse.json(result, { status: 201 });
@@ -113,7 +114,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "text_too_long" }, { status: 413 });
     }
 
-    const result = await ingest(sellerId, "whatsapp", { kind: "text", text });
+    const result = await ingest(sellerId, "whatsapp", { kind: "text", text }, undefined, {
+      fallbackCustomerName: body.data.senderName,
+    });
     revalidatePath("/inbox");
     return NextResponse.json(result, { status: 201 });
   } catch (e) {

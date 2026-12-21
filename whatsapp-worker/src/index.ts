@@ -42,9 +42,10 @@ function ownPhone(): string | undefined {
   return /^\d{8,15}$/.test(user) ? `+${user}` : undefined;
 }
 
-/** Fire-and-forget connection report; the phone rides along only while open. */
-function report(status: WorkerStatus): void {
-  void reportStatus(statusTarget, status, status === "connected" ? ownPhone() : null);
+/** Fire-and-forget connection report; the phone rides along only while open,
+ *  the QR only while waiting for a scan. */
+function report(status: WorkerStatus, qr?: string): void {
+  void reportStatus(statusTarget, status, status === "connected" ? ownPhone() : null, qr);
 }
 
 function startHeartbeat(): void {
@@ -152,7 +153,7 @@ async function start(): Promise<void> {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
-      report("qr_pending");
+      report("qr_pending", qr);
       if (cfg.pairingPhone && !socket.authState.creds.registered && !pairingRequested) {
         pairingRequested = true;
         void socket

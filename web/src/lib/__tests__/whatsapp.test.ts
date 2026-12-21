@@ -6,8 +6,10 @@ import {
   phoneFromJid,
   WHATSAPP_HEARTBEAT_STALE_MS,
   whatsappConnectionState,
+  whatsappQrCode,
   WhatsAppStatusPayloadSchema,
   WhatsAppTextPayloadSchema,
+  withSenderNameFallback,
 } from "../whatsapp";
 
 describe("WhatsApp JID helpers", () => {
@@ -105,10 +107,65 @@ describe("WhatsAppStatusPayloadSchema", () => {
     ).toBe(true);
   });
 
+  it("accepts a linking QR while pending and rejects malformed ones", () => {
+    const qr = "2@AbCdEfGhIjKlMnOpQrStUvWxYz,0123456789";
+    expect(WhatsAppStatusPayloadSchema.safeParse({ status: "qr_pending", qr }).success).toBe(true);
+    expect(WhatsAppStatusPayloadSchema.safeParse({ status: "qr_pending", qr: "short" }).success).toBe(
+      false,
+    );
+    expect(
+      WhatsAppStatusPayloadSchema.safeParse({ status: "qr_pending", qr: "x".repeat(2049) }).success,
+    ).toBe(false);
+  });
+
   it("rejects unknown statuses and malformed phones", () => {
     expect(WhatsAppStatusPayloadSchema.safeParse({ status: "online" }).success).toBe(false);
     expect(
       WhatsAppStatusPayloadSchema.safeParse({ status: "connected", phone: "01012345678" }).success,
     ).toBe(false);
+  });
+});
+
+describe("withSenderNameFallback", () => {
+  const base = { customer_name: null, missing_fields: ["customer_name", "address"] };
+
+  it("keeps the name the message provided", () => {
+    expect(
+      withSenderNameFallback({ ...base, customer_name: "مهند" }, "Mohand Amged").customer_name,
+    ).toBe("مهند");
+  });
+
+  it("falls back to the WhatsApp profile name and un-marks the field", () => {
+    const r = withSenderNameFallback(base, "  Mohand Amged ");
+    expect(r.customer_name).toBe("Mohand Amged");
+    expect(r.missing_fields).toEqual(["address"]);
+  });
+
+  it("stays null when neither source has a name", () => {
+    expect(withSenderNameFallback(base, "   ").customer_name).toBeNull();
+    expect(withSenderNameFallback(base, undefined)).toEqual(base);
+  });
+});
+
+describe("whatsappQrCode", () => {
+  const now = Date.parse("2026-12-20T18:00:00Z");
+  const seen = (agoMs: number) => new Date(now - agoMs).toISOString();
+  const qr = "2@AbCdEfGhIjKlMnOpQrStUvWxYz,0123456789";
+
+  it("shows the stored QR only while the worker waits for a scan", () => {
+    expect(whatsappQrCode({ status: "qr_pending", last_seen_at: seen(5_000), qr_code: qr }, now)).toBe(
+      qr,
+    );
+    expect(
+      whatsappQrCode({ status: "qr_pending", last_seen_at: seen(10 * 60_000), qr_code: qr }, now),
+    ).toBeNull();
+    expect(whatsappQrCode({ status: "connected", last_seen_at: seen(5_000), qr_code: qr }, now)).toBeNull();
+  });
+
+  it("returns null when no QR was stored", () => {
+    expect(whatsappQrCode(null, now)).toBeNull();
+    expect(
+      whatsappQrCode({ status: "qr_pending", last_seen_at: seen(5_000), qr_code: null }, now),
+    ).toBeNull();
   });
 });
