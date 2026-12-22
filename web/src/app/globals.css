@@ -276,11 +276,6 @@ html[dir="ltr"] {
   justify-content: center;
   padding-inline: 0;
 }
-[data-sidebar="collapsed"] aside [data-sidebar-capture] {
-  width: 3rem;
-  padding-inline: 0;
-  justify-content: center;
-}
 [data-sidebar="collapsed"] aside [data-sidebar-brand] {
   justify-content: center;
   padding-inline: 0;

@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { ChevronsLeft, House, Package, Settings } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences";
-import { buttonCls } from "./ui/button";
 import { usePendingDraftsCount } from "./use-pending-drafts";
 import {
   CaptureIcon,
@@ -109,6 +108,7 @@ function SidebarLinks({
   const pendingDrafts = usePendingDraftsCount(pathname);
 
   const sections = [
+    { href: "/capture", label: t.capture, Icon: CaptureIcon },
     { href: "/", label: shell.home, Icon: House },
     { href: "/orders", label: t.orders, Icon: OrdersIcon },
     { href: "/inbox", label: t.drafts, Icon: DraftIcon },
@@ -121,24 +121,6 @@ function SidebarLinks({
 
   return (
     <nav aria-label={mainNavAria} className="flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3">
-      {/* Capturing an order is the primary job: always the first, boldest action. */}
-      <Link
-        href="/capture"
-        data-sidebar-capture
-        aria-label={t.capture}
-        aria-current={isActive("/capture") ? "page" : undefined}
-        title={collapsed ? t.capture : undefined}
-        className={buttonCls(
-          { variant: "primary", size: "md" },
-          "mb-3 justify-start rounded-2xl px-4 font-bold shadow-lift",
-        )}
-      >
-        <CaptureIcon className="size-5 shrink-0" />
-        <span data-sidebar-hide className="truncate">
-          {t.capture}
-        </span>
-      </Link>
-
       <div className="flex flex-col gap-1">
         {sections.map(({ href, label, Icon }) => {
           const active = isActive(href);

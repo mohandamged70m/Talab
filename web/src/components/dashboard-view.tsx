@@ -318,7 +318,7 @@ export function DashboardView({
       { href: "/capture", label: t.home.getStartedCapture },
     ];
     return (
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:gap-6 sm:p-6">
+      <main className="mx-auto flex w-full max-w-[110rem] flex-col gap-5 px-4 py-6 sm:gap-6 sm:p-6">
         {header}
         <section
           aria-labelledby="getting-started-heading"
@@ -353,7 +353,7 @@ export function DashboardView({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:gap-6 sm:p-6">
+    <main className="mx-auto flex w-full max-w-[110rem] flex-col gap-5 px-4 py-6 sm:gap-6 sm:p-6">
       {header}
 
       {/* Today's numbers: one ledger surface, each cell opens its filtered list. */}
