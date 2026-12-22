@@ -8,6 +8,7 @@ import { localizedError } from "@/lib/error-messages";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/notifier";
 import { errorNoticeCls } from "./ui";
 import { primaryCtaCls } from "./ui/button";
+import { Field, Textarea } from "./ui/field";
 
 export default function MessageTemplatesForm({
   templates,
@@ -28,6 +29,7 @@ export default function MessageTemplatesForm({
     shipped: t.shippedLabel,
     delivered: t.deliveredLabel,
   };
+  const dirty = TEMPLATE_KEYS.some((key) => values[key] !== templates[key]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -58,27 +60,21 @@ export default function MessageTemplatesForm({
     <form onSubmit={save} className="flex flex-col gap-4" noValidate>
       <p className="text-sm text-muted-foreground">{t.templatesHint}</p>
       {TEMPLATE_KEYS.map((key) => (
-        <label
-          key={key}
-          htmlFor={`template-${key}`}
-          className="flex flex-col gap-1.5 text-sm font-bold"
-        >
-          {labels[key]}
-          <textarea
+        <Field key={key} label={labels[key]} htmlFor={`template-${key}`}>
+          <Textarea
             id={`template-${key}`}
             rows={4}
-            className="w-full rounded-xl border border-border bg-card p-3 text-base font-normal transition-colors duration-150 focus:border-accent"
             value={values[key]}
             onChange={(e) => setValues((prev) => ({ ...prev, [key]: e.target.value }))}
           />
-        </label>
+        </Field>
       ))}
       {error && (
         <p role="alert" className={errorNoticeCls}>
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy} className={`${primaryCtaCls} self-start`}>
+      <button type="submit" disabled={busy || !dirty} className={`${primaryCtaCls} self-start`}>
         {t.save}
       </button>
     </form>
