@@ -94,7 +94,7 @@ async function OrderDetailPageInner({ params }: { params: Promise<{ id: string }
       <section className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         {customer?.phone_e164 && (
           <p className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="text-sm font-semibold text-muted-foreground">{t.reviewForm.phone}</span>
+            <span className="text-sm font-semibold text-muted-foreground">{d.phone}</span>
             <span dir="ltr" className="tabular-nums font-medium">{customer.phone_e164}</span>
           </p>
         )}

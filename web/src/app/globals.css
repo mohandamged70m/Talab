@@ -490,6 +490,8 @@ select {
 @media print {
   aside,
   header,
+  nav,
+  [data-print-hide],
   [data-sonner-toaster] {
     display: none !important;
   }

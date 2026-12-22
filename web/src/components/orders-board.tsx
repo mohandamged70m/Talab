@@ -57,6 +57,8 @@ export interface OrdersBoardLabels {
   viewTable: string;
   viewBoardAria: string;
   total: string;
+  customerColumn: string;
+  statusColumn: string;
   whatsappConfirm: string;
   moveTo: string;
   selectOrder: string;
@@ -772,22 +774,42 @@ function OrdersTable({
   const rows = virtualizer.getVirtualItems();
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div
+      role="table"
+      aria-label={labels.viewTable}
+      aria-rowcount={orders.length + 1}
+      aria-colcount={7}
+      className="overflow-hidden rounded-2xl border border-border bg-card"
+    >
       <div
-        role="table"
-        aria-rowcount={orders.length}
+        role="row"
+        aria-rowindex={1}
         className="hidden grid-cols-[2.75rem_1.4fr_1fr_1.6fr_0.9fr_0.9fr_2.5rem] items-center gap-3 border-b border-border bg-muted/60 px-3 py-2 text-xs font-bold text-muted-foreground md:grid"
       >
-        <span aria-hidden="true" />
-        <span>{labels.unnamedCustomer}</span>
-        <span>{labels.payment}</span>
-        <span>{labels.itemsHeading}</span>
-        <span>{labels.total}</span>
-        <span>{labels.paymentPaid}</span>
-        <span aria-hidden="true" />
+        <span role="columnheader" aria-colindex={1} aria-label={labels.selectOrder} />
+        <span role="columnheader" aria-colindex={2}>
+          {labels.customerColumn}
+        </span>
+        <span role="columnheader" aria-colindex={3}>
+          {labels.statusColumn}
+        </span>
+        <span role="columnheader" aria-colindex={4}>
+          {labels.itemsHeading}
+        </span>
+        <span role="columnheader" aria-colindex={5}>
+          {labels.total}
+        </span>
+        <span role="columnheader" aria-colindex={6}>
+          {labels.payment}
+        </span>
+        <span role="columnheader" aria-colindex={7} aria-label={labels.orderDetails} />
       </div>
-      <div ref={scrollRef} className="h-[min(70vh,36rem)] overflow-auto">
-        <div style={{ height: `${virtualizer.getTotalSize()}px` }} className="relative w-full">
+      <div ref={scrollRef} role="rowgroup" className="h-[min(70vh,36rem)] overflow-auto">
+        <div
+          style={{ height: `${virtualizer.getTotalSize()}px` }}
+          role="presentation"
+          className="relative w-full"
+        >
           {rows.map((virtualRow) => {
             const order = orders[virtualRow.index];
             if (!order) return null;
@@ -806,7 +828,7 @@ function OrdersTable({
               <div
                 key={order.id}
                 role="row"
-                aria-rowindex={virtualRow.index + 1}
+                aria-rowindex={virtualRow.index + 2}
                 style={{
                   position: "absolute",
                   top: 0,
@@ -821,33 +843,41 @@ function OrdersTable({
                   "border-s-4",
                 )}
               >
-                <Checkbox
-                  checked={selected.has(order.id)}
-                  onCheckedChange={(v) => onToggle(order.id, v === true)}
-                  aria-label={`${labels.selectOrder}: ${order.customer?.name ?? labels.unnamedCustomer}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => onOpen(order.id)}
-                  className="min-w-0 cursor-pointer text-start"
-                >
-                  <span className="block truncate font-bold">
-                    {order.customer?.name ?? labels.unnamedCustomer}
-                  </span>
-                  <span className="block text-xs tabular-nums text-muted-foreground">
-                    {formatDateTime(order.created_at, locale)}
-                  </span>
-                </button>
-                <span className="hidden md:block">
+                <span role="cell" aria-colindex={1} className="flex items-center">
+                  <Checkbox
+                    checked={selected.has(order.id)}
+                    onCheckedChange={(v) => onToggle(order.id, v === true)}
+                    aria-label={`${labels.selectOrder}: ${order.customer?.name ?? labels.unnamedCustomer}`}
+                  />
+                </span>
+                <span role="cell" aria-colindex={2} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onOpen(order.id)}
+                    className="w-full min-w-0 cursor-pointer text-start"
+                  >
+                    <span className="block truncate font-bold">
+                      {order.customer?.name ?? labels.unnamedCustomer}
+                    </span>
+                    <span className="block text-xs tabular-nums text-muted-foreground">
+                      {formatDateTime(order.created_at, locale)}
+                    </span>
+                  </button>
+                </span>
+                <span role="cell" aria-colindex={3} className="hidden md:block">
                   <StatusPill status={order.status} label={statusLabels[order.status]} />
                 </span>
-                <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:block">
+                <span
+                  role="cell"
+                  aria-colindex={4}
+                  className="hidden min-w-0 truncate text-sm text-muted-foreground md:block"
+                >
                   {order.items.map((i) => i.name).join(locale === "ar" ? "، " : ", ")}
                 </span>
-                <span className="hidden font-bold tabular-nums md:block">
+                <span role="cell" aria-colindex={5} className="hidden font-bold tabular-nums md:block">
                   {formatMoneyEGP(order.total, locale)}
                 </span>
-                <span className="hidden md:block">
+                <span role="cell" aria-colindex={6} className="hidden md:block">
                   <PaymentBadge
                     status={order.payment_status}
                     paidLabel={labels.paymentPaid}
@@ -856,7 +886,7 @@ function OrdersTable({
                     }
                   />
                 </span>
-                <span className="flex items-center gap-1">
+                <span role="cell" aria-colindex={7} className="flex items-center gap-1">
                   {waLink && (
                     <a
                       href={waLink}

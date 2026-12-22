@@ -82,6 +82,7 @@ function DockLinks({
       {!capturing && (
         <Link
           href="/capture"
+          data-print-hide
           aria-label={captureLabel}
           className="fixed end-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-13 items-center gap-2 rounded-full bg-accent px-4.5 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:active:scale-100 lg:hidden"
         >
@@ -91,6 +92,7 @@ function DockLinks({
       )}
       <nav
         aria-label={mainNavAria}
+        data-print-hide
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-4 gap-1 rounded-full border border-border bg-card p-1.5 shadow-lift">
