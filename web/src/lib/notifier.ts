@@ -72,6 +72,8 @@ export function renderMessageTemplate(template: string, order: TemplateOrderView
   };
   return template
     .replace(/\{(customer|items|total|address|order)\}/g, (_, key: string) => values[key] ?? "")
+    // A typo like {custmer} must not reach the customer as literal braces.
+    .replace(/\{[a-z_]+\}/gi, "")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
 }
