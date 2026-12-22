@@ -25,7 +25,7 @@ Decisions settled with the owner (Dec 2026):
 | --- | --- | --- |
 | Product catalog + prices + review-time matching | **IN** | done (2026-12-21) |
 | Status-message templates (confirmed/shipped/delivered) | **IN** | done (2026-12-21) |
-| Courier export preset | **IN** (confirm courier with client) | generic courier CSV done; real courier format pending client input |
+| Courier export preset | **IN** (confirm courier with client) | generic courier CSV + Bosta demo preset (2026-12-21); verify against Bosta's current template before live use |
 | Reliability: Sentry, backup/restore runbook, worker watchdog | **IN** | runbook done (`docs/operations/backups.md`); worker already reconnects; Sentry pending (needs npm) |
 | Privacy: PDPL consent note, privacy page, Arabic client guide | **IN** | done (2026-12-21) |
 | Onboarding polish | **IN** | done (2026-12-21): dashboard getting-started checklist |

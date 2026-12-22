@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionSeller } from "@/lib/session";
 import { OrderStatusSchema } from "@/lib/data/schemas";
 import { listOrdersForExport } from "@/lib/data/queries";
+import { BOSTA_HEADERS, bostaRow } from "@/lib/courier";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 const HEADERS: Record<string, string[]> = {
@@ -34,7 +35,9 @@ export async function GET(req: Request) {
   if (!session.ok) return NextResponse.json({ error: session.error }, { status: session.status });
 
   const params = new URL(req.url).searchParams;
-  const courier = params.get("format") === "courier";
+  const format = params.get("format");
+  const courier = format === "courier";
+  const bosta = format === "bosta";
   const statusParam = params.get("status");
   const status = statusParam ? OrderStatusSchema.safeParse(statusParam) : null;
   if (status && !status.success) {
@@ -51,42 +54,54 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "export_failed" }, { status: 500 });
   }
 
-  const header = courier ? COURIER_HEADERS[locale] : HEADERS[locale];
+  const header = bosta ? [...BOSTA_HEADERS] : courier ? COURIER_HEADERS[locale] : HEADERS[locale];
   const lines = [header.map(cell).join(",")];
   for (const o of orders) {
     const items = o.items
       .map((i) => `${i.name} × ${i.quantity}${i.variant ? ` (${i.variant})` : ""}`)
       .join(locale === "ar" ? "؛ " : "; ");
-    const cells: Array<string | number | null | undefined> = courier
-      ? [
-          o.id.slice(0, 8),
-          new Date(o.created_at).toISOString(),
-          o.customer?.name ?? "",
-          o.customer?.phone_e164 ?? "",
-          o.customer?.default_address ?? "",
+    const cells: Array<string | number | null | undefined> = bosta
+      ? bostaRow({
+          reference: o.id.slice(0, 8),
+          customerName: o.customer?.name ?? null,
+          phone: o.customer?.phone_e164 ?? null,
+          address: o.customer?.default_address ?? null,
+          cod: o.payment_status === "paid" ? 0 : o.total,
           items,
-          o.payment_status === "paid" ? 0 : o.total,
-          o.notes,
-          o.delivery_date,
-        ]
-      : [
-          new Date(o.created_at).toISOString(),
-          STATUS_LABELS[o.status] ?? o.status,
-          o.customer?.name ?? "",
-          o.customer?.phone_e164 ?? "",
-          items,
-          o.total,
-          o.customer?.default_address ?? "",
-          o.payment_method,
-          o.notes,
-        ];
+          notes: o.notes,
+          deliveryDate: o.delivery_date,
+        })
+      : courier
+        ? [
+            o.id.slice(0, 8),
+            new Date(o.created_at).toISOString(),
+            o.customer?.name ?? "",
+            o.customer?.phone_e164 ?? "",
+            o.customer?.default_address ?? "",
+            items,
+            o.payment_status === "paid" ? 0 : o.total,
+            o.notes,
+            o.delivery_date,
+          ]
+        : [
+            new Date(o.created_at).toISOString(),
+            STATUS_LABELS[o.status] ?? o.status,
+            o.customer?.name ?? "",
+            o.customer?.phone_e164 ?? "",
+            items,
+            o.total,
+            o.customer?.default_address ?? "",
+            o.payment_method,
+            o.notes,
+          ];
     lines.push(cells.map(cell).join(","));
   }
 
+  const filename = bosta ? "talab-bosta-demo" : courier ? "talab-courier" : "talab-orders";
   return new NextResponse(`\uFEFF${lines.join("\r\n")}`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${courier ? "talab-courier" : "talab-orders"}.csv"`,
+      "content-disposition": `attachment; filename="${filename}.csv"`,
     },
   });
 }

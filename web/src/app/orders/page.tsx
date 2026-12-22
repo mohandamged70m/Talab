@@ -117,6 +117,12 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
           >
             {o.exportCourier}
           </a>
+          <a
+            href={`/api/orders/export?format=bosta${activeStatus ? `&status=${activeStatus}` : ""}`}
+            className={secondaryCtaCls}
+          >
+            {o.exportBosta}
+          </a>
         </div>
       </div>
 
