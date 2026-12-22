@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { buttonCls } from "./ui/button";
 
 /**
  * Shared empty state: dashed surface, icon in a muted disc, message,
@@ -24,7 +25,7 @@ export default function EmptyState({
       {href && cta && (
         <Link
           href={href}
-          className="inline-flex min-h-11 items-center rounded-full bg-accent px-6 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none"
+          className={buttonCls({ variant: "primary", size: "sm" }, "px-6")}
         >
           {cta}
         </Link>

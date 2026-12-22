@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { MissingIcon } from "@/components/icons";
-import { primaryCtaCls, secondaryCtaCls } from "@/components/ui";
+import { primaryCtaCls, secondaryCtaCls } from "@/components/ui/button";
 import { getDictionary, isLocale, type Locale } from "@/lib/dictionary";
 
 const noopSubscribe = () => () => {};

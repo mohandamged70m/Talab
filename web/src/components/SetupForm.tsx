@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
-import { errorNoticeCls, primaryCtaCls } from "./ui";
+import { errorNoticeCls } from "./ui";
+import { primaryCtaCls } from "./ui/button";
 
 export default function SetupForm({
   locale,

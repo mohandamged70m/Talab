@@ -11,7 +11,8 @@ import type { Dictionary, Locale } from "@/lib/i18n";
 import { formatMoneyEGP } from "@/lib/format";
 import { normalizePhoneE164, toWesternDigits } from "@/lib/phone";
 import { MissingIcon } from "./icons";
-import { errorNoticeCls, primaryCtaCls, warnNoticeCls } from "./ui";
+import { errorNoticeCls, warnNoticeCls } from "./ui";
+import { buttonCls, primaryCtaCls } from "./ui/button";
 
 export interface DraftItem {
   name: string;
@@ -493,7 +494,7 @@ export default function ReviewForm({
         )}
         <button
           type="button"
-          className="inline-flex min-h-11 items-center self-start rounded-full border-2 border-accent px-4 py-2 font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none"
+          className={buttonCls({ variant: "outline", size: "sm" }, "self-start")}
           onClick={() => setItems((prev) => [...prev, { name: "", quantity: 1, variant: "", unit_price: "" }])}
         >
           {c.addProduct}
@@ -616,7 +617,7 @@ export default function ReviewForm({
             disabled={busy !== null}
             aria-busy={busy === "discard" || undefined}
             onClick={() => void handleDiscard()}
-            className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-danger px-5 py-2 font-semibold text-danger transition-colors duration-150 hover:bg-danger-soft disabled:opacity-50 motion-reduce:transition-none"
+            className={buttonCls({ variant: "danger-outline", size: "md" })}
           >
             {busy === "discard" ? c.discarding : c.discardDraft}
           </button>

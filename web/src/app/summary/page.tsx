@@ -10,7 +10,7 @@ import StatusPill from "@/components/StatusPill";
 import SummaryActions from "@/components/summary-actions";
 import { formatMoneyEGP } from "@/lib/format";
 import EmptyState from "@/components/EmptyState";
-import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui";
+import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui/button";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDictionary(await getLocale());

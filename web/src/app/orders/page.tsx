@@ -14,7 +14,8 @@ import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { Input, Select } from "@/components/ui/field";
 import { OrdersIcon } from "@/components/icons";
 import { buttonCls } from "@/components/ui/button";
-import { secondaryCtaCls, warnNoticeCls } from "@/components/ui";
+import { warnNoticeCls } from "@/components/ui";
+import { secondaryCtaCls } from "@/components/ui/button";
 import { getDictionary, getLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 

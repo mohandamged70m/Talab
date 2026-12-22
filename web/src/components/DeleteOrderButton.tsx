@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { errorNoticeCls } from "./ui";
+import { buttonCls } from "./ui/button";
 
 export default function DeleteOrderButton({
   orderId,
@@ -49,7 +50,7 @@ export default function DeleteOrderButton({
         onClick={() => void handleDelete()}
         disabled={busy}
         aria-busy={busy || undefined}
-        className="inline-flex min-h-11 items-center rounded-full border-2 border-danger px-4 py-2 font-semibold text-danger transition-colors duration-150 hover:bg-danger-soft disabled:opacity-50 motion-reduce:transition-none"
+        className={buttonCls({ variant: "danger-outline", size: "sm" })}
       >
         {busy ? d.deleting : d.deleteOrder}
       </button>

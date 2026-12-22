@@ -9,6 +9,7 @@ import PageSkeleton from "@/components/PageSkeleton";
 import EmptyState, { EmptyIcon } from "@/components/EmptyState";
 import { CustomersIcon, ForwardIcon } from "@/components/icons";
 import { getDictionary, getLocale } from "@/lib/i18n";
+import { buttonCls } from "@/components/ui/button";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDictionary(await getLocale());
@@ -50,7 +51,7 @@ async function CustomersPageInner({
         />
         <button
           type="submit"
-          className="inline-flex min-h-11 flex-1 basis-20 items-center justify-center rounded-full bg-accent px-5 py-3 font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover motion-reduce:transition-none sm:flex-none"
+          className={buttonCls({ variant: "primary", size: "sm" }, "flex-1 basis-20 sm:flex-none")}
         >
           {c.search}
         </button>

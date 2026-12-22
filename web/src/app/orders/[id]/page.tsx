@@ -16,7 +16,8 @@ import { formatCount, formatMoneyEGP } from "@/lib/format";
 import { BackIcon } from "@/components/icons";
 import PageSkeleton from "@/components/PageSkeleton";
 import StatusPill from "@/components/StatusPill";
-import { accentLinkCls, whatsappCtaCls } from "@/components/ui";
+import { accentLinkCls } from "@/components/ui";
+import { whatsappCtaCls } from "@/components/ui/button";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 const backLinkCls = accentLinkCls;

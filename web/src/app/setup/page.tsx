@@ -5,7 +5,7 @@ import SetupForm from "@/components/SetupForm";
 import { getSessionSeller } from "@/lib/session";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import PageSkeleton from "@/components/PageSkeleton";
-import { primaryCtaCls } from "@/components/ui";
+import { primaryCtaCls } from "@/components/ui/button";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 /**

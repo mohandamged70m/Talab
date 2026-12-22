@@ -25,6 +25,7 @@ import {
   SendIcon,
 } from "./icons";
 import { errorNoticeCls, warnNoticeCls } from "./ui";
+import { buttonCls } from "./ui/button";
 
 /** Stable subscribe for the recorder-support feature probe. */
 const noopSubscribe = () => () => {};
@@ -502,7 +503,7 @@ function pick(kind: "image" | "audio", file: File | null) {
       </span>
       <label
         htmlFor={changeInputId}
-        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-accent px-3 text-sm font-semibold text-accent transition-colors duration-150 hover:bg-muted motion-reduce:transition-none"
+        className={buttonCls({ variant: "outline", size: "sm" }, "shrink-0 px-3")}
       >
         {c.changeFile}
       </label>

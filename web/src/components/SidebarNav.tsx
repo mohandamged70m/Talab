@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronsLeft, House, Package, Settings } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences";
+import { buttonCls } from "./ui/button";
 import {
   CaptureIcon,
   CustomersIcon,
@@ -125,7 +126,10 @@ function SidebarLinks({
         aria-label={t.capture}
         aria-current={isActive("/capture") ? "page" : undefined}
         title={collapsed ? t.capture : undefined}
-        className="mb-3 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-accent px-4 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+        className={buttonCls(
+          { variant: "primary", size: "md" },
+          "mb-3 justify-start rounded-2xl px-4 font-bold shadow-lift",
+        )}
       >
         <CaptureIcon className="size-5 shrink-0" />
         <span data-sidebar-hide className="truncate">

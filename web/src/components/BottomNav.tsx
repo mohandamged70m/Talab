@@ -11,6 +11,7 @@ import {
   OrdersIcon,
   SummaryIcon,
 } from "./icons";
+import { buttonCls } from "./ui/button";
 
 type BottomNavLabels = Dictionary["bottomNav"];
 
@@ -84,7 +85,10 @@ function DockLinks({
           href="/capture"
           data-print-hide
           aria-label={captureLabel}
-          className="fixed end-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-13 items-center gap-2 rounded-full bg-accent px-4.5 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none motion-reduce:active:scale-100 lg:hidden"
+          className={buttonCls(
+            { variant: "primary", size: "lg" },
+            "fixed end-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 px-4.5 font-bold shadow-lift focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:hidden",
+          )}
         >
           <Plus className="size-5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
           <span>{captureLabel}</span>

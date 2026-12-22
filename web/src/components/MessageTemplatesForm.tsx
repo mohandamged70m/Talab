@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { localizedError } from "@/lib/error-messages";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/notifier";
-import { errorNoticeCls, primaryCtaCls } from "./ui";
+import { errorNoticeCls } from "./ui";
+import { primaryCtaCls } from "./ui/button";
 
 export default function MessageTemplatesForm({
   templates,

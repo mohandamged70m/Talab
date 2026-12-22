@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getSessionSeller } from "./session";
 import { getDictionary, getLocale } from "./i18n";
-import { accentLinkCls, primaryCtaCls } from "@/components/ui";
+import { accentLinkCls } from "@/components/ui";
+import { primaryCtaCls } from "@/components/ui/button";
 
 /** Owner-facing blocked-state notice with the next action, never a dead end. */
 export async function ConfigNotice({ error }: { error: string }) {

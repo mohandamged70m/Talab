@@ -14,7 +14,7 @@ import {
   ForwardIcon,
   MissingIcon,
 } from "@/components/icons";
-import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui";
+import { buttonCls, primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui/button";
 
 function LogoMark() {
   return (
@@ -132,7 +132,7 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
             </Link>
             <Link
               href="/capture"
-              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 font-bold text-accent-foreground shadow-lift transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+              className={buttonCls({ variant: "primary", size: "cta" }, "px-5 font-bold shadow-lift")}
             >
               <CaptureIcon className="size-5 shrink-0" />
               {t.home.captureCta}

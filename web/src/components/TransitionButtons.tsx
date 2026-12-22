@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { localizedError } from "@/lib/error-messages";
 import type { Dictionary, Locale } from "@/lib/i18n";
+import { buttonCls } from "./ui/button";
 
 export default function TransitionButtons({
   orderId,
@@ -57,11 +58,7 @@ export default function TransitionButtons({
           disabled={busy}
           onClick={() => void move(to)}
           aria-busy={busy || undefined}
-          className={`inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 py-2 font-semibold transition-all duration-150 active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100 ${
-            i === 0
-              ? "bg-accent text-accent-foreground hover:bg-accent-hover"
-              : "border-2 border-accent text-accent hover:bg-muted"
-          }`}
+          className={buttonCls({ variant: i === 0 ? "primary" : "outline", size: "sm" })}
         >
           {busy ? t.transition.updating : (NEXT_LABELS[to] ?? to)}
         </button>

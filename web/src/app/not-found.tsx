@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { MissingIcon } from "@/components/icons";
-import { primaryCtaCls, secondaryCtaCls } from "@/components/ui";
+import { primaryCtaCls, secondaryCtaCls } from "@/components/ui/button";
 import { getDictionary, getLocale } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {

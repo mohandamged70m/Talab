@@ -122,7 +122,7 @@ async function CustomerDetailPageInner({ params }: { params: Promise<{ id: strin
 
       <Link
         href={`/orders?q=${encodeURIComponent(customer.phone_e164)}`}
-        className="inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline underline-offset-4"
+        className={accentLinkCls}
       >
         {d.allOrders}
       </Link>

@@ -8,7 +8,8 @@ import type { Dictionary, Locale } from "@/lib/i18n";
 import { localizedError } from "@/lib/error-messages";
 import { formatMoneyEGP } from "@/lib/format";
 import { toWesternDigits } from "@/lib/phone";
-import { errorNoticeCls, primaryCtaCls, secondaryCtaCls } from "./ui";
+import { errorNoticeCls } from "./ui";
+import { buttonCls, primaryCtaCls, secondaryCtaCls } from "./ui/button";
 
 type ProductsT = Dictionary["products"];
 
@@ -260,7 +261,7 @@ export default function ProductCatalog({
                   aria-label={`${t.deleteAria}: ${p.name}`}
                   onClick={() => void remove(p)}
                   disabled={busy !== null}
-                  className="inline-flex min-h-10 items-center justify-center rounded-full border-2 border-danger px-4 py-1.5 text-sm font-semibold text-danger transition-colors duration-150 hover:bg-danger-soft disabled:opacity-50 motion-reduce:transition-none"
+                  className={buttonCls({ variant: "danger-outline", size: "sm" })}
                 >
                   {t.delete}
                 </button>
