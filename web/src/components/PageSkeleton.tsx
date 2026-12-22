@@ -18,7 +18,7 @@ export default async function PageSkeleton({
   return (
     <main
       aria-busy="true"
-      className={`mx-auto flex w-full ${narrow ? "max-w-2xl" : "max-w-3xl"} flex-col gap-6 px-4 py-6 sm:p-6`}
+      className={`flex w-full ${narrow ? "mx-auto max-w-2xl" : ""} flex-col gap-6 px-4 py-6 sm:px-6`}
     >
       <p className="sr-only" role="status">
         {t.loading}

@@ -66,7 +66,7 @@ async function SummaryPageInner() {
   ].join("\n");
 
   return (
-    <main data-report className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
+    <main data-report className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold sm:text-3xl">{t.title}</h1>
@@ -92,7 +92,7 @@ async function SummaryPageInner() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4">
         <Link
           href={todayOrdersHref}
           aria-label={t.viewTodayOrdersAria}
@@ -305,13 +305,15 @@ async function SummaryPageInner() {
 async function SummarySkeleton() {
   const t = getDictionary(await getLocale()).summary;
   return (
-    <main aria-busy="true" className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:p-6">
+    <main aria-busy="true" className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6">
       <p className="sr-only" role="status">
         {t.loading}
       </p>
       <div aria-hidden="true" className="flex flex-col gap-6 motion-reduce:animate-none">
         <div className="h-10 w-48 animate-pulse rounded-xl bg-muted" />
-        <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4">
+          <div className="h-32 animate-pulse rounded-2xl bg-muted" />
+          <div className="h-32 animate-pulse rounded-2xl bg-muted" />
           <div className="h-32 animate-pulse rounded-2xl bg-muted" />
           <div className="h-32 animate-pulse rounded-2xl bg-muted" />
         </div>

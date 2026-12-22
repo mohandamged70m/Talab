@@ -59,7 +59,7 @@ async function WhatsAppPageInner() {
           : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6">
+    <main className="flex w-full flex-col gap-5 px-4 py-6 sm:px-6">
       <div>
         <h1 className="text-[28px] font-bold sm:text-3xl">{w.title}</h1>
         <p className="mt-1 text-muted-foreground">{w.subtitle}</p>

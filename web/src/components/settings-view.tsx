@@ -97,7 +97,7 @@ export function SettingsView({
     "inline-flex min-h-11 items-center gap-1 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors duration-150 hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:p-6">
+    <main className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6">
       <div>
         <h1 className="text-[28px] font-bold sm:text-3xl">{t.settings.title}</h1>
         <p className="mt-1 text-muted-foreground">{t.settings.subtitle}</p>

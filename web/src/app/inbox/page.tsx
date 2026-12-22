@@ -47,7 +47,7 @@ async function InboxPageInner() {
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:p-6">
+    <main className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6">
       <h1 className="text-[28px] font-bold sm:text-3xl">{t.inbox.title}</h1>
       <DraftQueue
         drafts={drafts}

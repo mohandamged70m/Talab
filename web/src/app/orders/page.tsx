@@ -102,7 +102,7 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
   })();
 
   return (
-    <main className="mx-auto flex w-full max-w-[110rem] flex-col gap-5 px-4 py-6 sm:px-6">
+    <main className="flex w-full flex-col gap-5 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold sm:text-3xl">{o.title}</h1>
         <div className="flex flex-wrap gap-2">
