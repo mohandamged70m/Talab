@@ -38,6 +38,9 @@ export async function POST(req: Request) {
     if (message === "capture_not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
+    if (message === "unpriced_items") {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
     console.error("confirm failed", e);
     return NextResponse.json({ error: "confirm_failed" }, { status: 500 });
   }

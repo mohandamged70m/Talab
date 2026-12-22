@@ -5,16 +5,17 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 /**
- * Polls the newest order and announces one that appeared while the app is
- * open: a two-tone chime, an in-app toast with a link, and a system
- * notification when the browser already allows it. The last seen id lives in
- * localStorage so a reload does not replay old orders.
+ * Polls the newest pending draft and announces one that appeared while the
+ * app is open: a two-tone chime, an in-app toast with a link, and a system
+ * notification when the browser already allows it. Drafts (not orders) are
+ * the incoming work: a WhatsApp message becomes a capture awaiting review.
+ * The last seen id lives in localStorage so a reload does not replay it.
  */
 
-const STORAGE_KEY = "talab:lastSeenOrderId";
+const STORAGE_KEY = "talab:lastSeenCaptureId";
 const POLL_MS = 20_000;
 
-interface LatestOrder {
+interface LatestCapture {
   id: string;
   createdAt: string;
   customerName: string | null;
@@ -81,9 +82,9 @@ export function NewOrderNotifier({
 
     const check = async () => {
       try {
-        const res = await fetch("/api/orders/latest", { cache: "no-store" });
+        const res = await fetch("/api/inbox/latest", { cache: "no-store" });
         if (!res.ok) return;
-        const { latest } = (await res.json()) as { latest: LatestOrder | null };
+        const { latest } = (await res.json()) as { latest: LatestCapture | null };
         if (cancelled || !latest || latest.id === lastSeen.current) return;
         const previous = lastSeen.current;
         lastSeen.current = latest.id;
@@ -100,7 +101,7 @@ export function NewOrderNotifier({
           duration: 15_000,
           action: {
             label: labels.view,
-            onClick: () => router.push(`/orders?order=${latest.id}`),
+            onClick: () => router.push(`/inbox/${latest.id}/review`),
           },
         });
         if ("Notification" in window && Notification.permission === "granted") {
@@ -108,7 +109,7 @@ export function NewOrderNotifier({
             const note = new Notification(labels.title, { body: description, tag: latest.id });
             note.onclick = () => {
               window.focus();
-              router.push(`/orders?order=${latest.id}`);
+              router.push(`/inbox/${latest.id}/review`);
             };
           } catch {
             // Some mobile browsers only allow notifications via a service

@@ -18,6 +18,8 @@ export interface DraftQueueItem {
   rawText: string | null;
   createdAt: string;
   itemCount: number;
+  /** Extraction flagged at least one field as low-confidence. */
+  needsReview: boolean;
   payload: {
     customer_name: string | null;
     phone: string | null;
@@ -26,7 +28,8 @@ export interface DraftQueueItem {
       name: string;
       quantity: number;
       variant: string | null;
-      unit_price: number;
+      /** null = unknown; the server fills it from the catalog. */
+      unit_price: number | null;
     }>;
     delivery_fee: number;
     delivery_notes: string | null;
@@ -51,6 +54,9 @@ export interface DraftQueueLabels {
   undo: string;
   bulkPartial: string;
   needsReply: string;
+  needsReview: string;
+  bulkNeedsReview: string;
+  unpricedItems: string;
   connectionError: string;
 }
 
@@ -94,13 +100,17 @@ export default function DraftQueue({
     });
   }
 
-  async function confirmOne(draft: DraftQueueItem): Promise<boolean> {
+  async function confirmOne(
+    draft: DraftQueueItem,
+  ): Promise<{ ok: boolean; error?: string }> {
     const res = await fetch("/api/orders/confirm", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ captureId: draft.id, ...draft.payload }),
     });
-    return res.ok;
+    if (res.ok) return { ok: true };
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: data.error };
   }
 
   async function discardOne(id: string): Promise<boolean> {
@@ -122,18 +132,34 @@ export default function DraftQueue({
   async function bulkConfirm() {
     const targets = drafts.filter((d) => selected.has(d.id));
     if (targets.length === 0 || busy) return;
+    // Low-confidence drafts must be opened and checked by the seller:
+    // bulk confirm would ship guessed names, phones or quantities.
+    const ready = targets.filter((d) => !d.needsReview);
+    const blocked = targets.length - ready.length;
+    if (ready.length === 0) {
+      toast.warning(labels.bulkNeedsReview);
+      return;
+    }
     setBusy(true);
     const done: string[] = [];
     let failed = 0;
-    for (const draft of targets) {
-      const ok = await confirmOne(draft).catch(() => false);
-      if (ok) done.push(draft.id);
-      else failed += 1;
+    let unpriced = false;
+    for (const draft of ready) {
+      const result = await confirmOne(draft).catch(
+        (): { ok: boolean; error?: string } => ({ ok: false }),
+      );
+      if (result.ok) done.push(draft.id);
+      else {
+        failed += 1;
+        if (result.error === "unpriced_items") unpriced = true;
+      }
     }
     setBusy(false);
     setSelected(new Set());
     router.refresh();
-    if (failed > 0) toast.warning(labels.bulkPartial);
+    if (unpriced) toast.error(labels.unpricedItems);
+    else if (blocked > 0) toast.warning(labels.bulkNeedsReview);
+    else if (failed > 0) toast.warning(labels.bulkPartial);
     else {
       toast.success(labels.bulkConfirmDone, {
         duration: 10000,
@@ -225,6 +251,11 @@ export default function DraftQueue({
                   {labels.sources[d.source] ?? d.source}
                 </span>
                 <span className="flex items-center gap-2">
+                  {d.needsReview && (
+                    <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-bold text-warn">
+                      {labels.needsReview}
+                    </span>
+                  )}
                   {old && (
                     <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-bold text-warn">
                       {labels.needsReply}

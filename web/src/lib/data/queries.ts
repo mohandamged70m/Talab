@@ -344,24 +344,6 @@ async function fetchOrderTotals(
   return map;
 }
 
-/** Newest order id for the in-app new-order notifier (one cheap row). */
-export async function getLatestOrder(
-  sellerId: string,
-): Promise<{ id: string; createdAt: string; customerName: string | null } | null> {
-  const sid = requireSellerId(sellerId);
-  const { data, error } = await db()
-    .from("orders")
-    .select("id, created_at, customer:customers(name)")
-    .eq("seller_id", sid)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`latest order lookup failed: ${error.message}`);
-  if (!data) return null;
-  const customer = data.customer as { name: string | null } | null;
-  return { id: data.id, createdAt: data.created_at, customerName: customer?.name ?? null };
-}
-
 export async function listOrdersBoard(
   sellerId: string,
   opts: { status?: OrderStatus; q?: string; limit?: number; date?: "today"; paymentStatus?: PaymentStatus; codDue?: boolean; deliveryDate?: string } = {},
@@ -567,6 +549,29 @@ export async function listPendingCaptures(
     .limit(Math.min(Math.max(limit, 1), 200));
   if (error) throw new Error(`captures list failed: ${error.message}`);
   return (data ?? []).map(toCaptureRecord);
+}
+
+/** Newest pending draft for the in-app notifier (one cheap row). */
+export async function getLatestPendingCapture(
+  sellerId: string,
+): Promise<{ id: string; createdAt: string; customerName: string | null } | null> {
+  const sid = requireSellerId(sellerId);
+  const { data, error } = await db()
+    .from("captures")
+    .select("id, created_at, extraction")
+    .eq("seller_id", sid)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`latest capture lookup failed: ${error.message}`);
+  if (!data) return null;
+  const extraction = data.extraction as StoredExtraction | null;
+  return {
+    id: data.id,
+    createdAt: data.created_at,
+    customerName: extraction?.draft?.customer_name ?? null,
+  };
 }
 
 export async function countPendingCaptures(sellerId: string): Promise<number> {

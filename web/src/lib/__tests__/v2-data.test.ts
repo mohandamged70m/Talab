@@ -19,13 +19,18 @@ describe("v2 data schemas", () => {
     expect("total" in parsed).toBe(false);
   });
 
-  it("defaults missing prices to 0 and rejects negative money", () => {
+  it("leaves a missing price null for the server to resolve, keeps explicit 0, rejects negative money", () => {
     const parsed = ConfirmCaptureInputSchema.parse({
       captureId: "11111111-1111-4111-8111-111111111111",
       items: [{ name: "حقيبة" }],
     });
-    expect(parsed.items[0].unit_price).toBe(0);
+    expect(parsed.items[0].unit_price).toBeNull();
     expect(parsed.delivery_fee).toBe(0);
+    const freeItem = ConfirmCaptureInputSchema.parse({
+      captureId: "11111111-1111-4111-8111-111111111111",
+      items: [{ name: "هدية", unit_price: 0 }],
+    });
+    expect(freeItem.items[0].unit_price).toBe(0);
     expect(() =>
       ConfirmCaptureInputSchema.parse({
         captureId: "11111111-1111-4111-8111-111111111111",

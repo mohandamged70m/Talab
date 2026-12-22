@@ -26,6 +26,7 @@ async function InboxPageInner() {
       rawText: c.raw_text,
       createdAt: c.created_at,
       itemCount: draft?.items?.length ?? 0,
+      needsReview: (c.extraction?.highlightedFields ?? []).length > 0,
       payload: {
         customer_name: draft?.customer_name ?? null,
         phone: draft?.phone ?? null,
@@ -34,7 +35,9 @@ async function InboxPageInner() {
           name: i.name,
           quantity: Number(i.quantity ?? 1),
           variant: i.variant ?? null,
-          unit_price: 0,
+          // Bulk confirm has no price editor: let the server match the
+          // catalog, and refuse rather than create a zero-total order.
+          unit_price: null,
         })),
         delivery_fee: 0,
         delivery_notes: draft?.delivery_notes ?? null,
@@ -66,6 +69,9 @@ async function InboxPageInner() {
           undo: t.inbox.undo,
           bulkPartial: t.orders.bulkPartial,
           needsReply: t.inbox.needsReply,
+          needsReview: t.inbox.needsReview,
+          bulkNeedsReview: t.inbox.bulkNeedsReview,
+          unpricedItems: t.inbox.unpricedItems,
           connectionError: t.connectionError,
         }}
       />

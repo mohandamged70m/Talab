@@ -57,7 +57,10 @@ export const ConfirmCaptureItemSchema = z.object({
   name: z.string().trim().min(1),
   quantity: z.number().int().positive().default(1),
   variant: z.string().trim().nullable().default(null),
-  unit_price: z.number().nonnegative().default(0),
+  // null = price unknown (bulk confirm from a draft). The server fills it
+  // from the catalog and refuses the confirm if it cannot: a zero price
+  // would silently corrupt revenue and COD totals. An explicit 0 stays 0.
+  unit_price: z.number().nonnegative().nullable().default(null),
 });
 export type ConfirmCaptureItem = z.input<typeof ConfirmCaptureItemSchema>;
 

@@ -2,6 +2,7 @@ import "server-only";
 import type { Json, TablesInsert } from "@/lib/database.types";
 import type { WhatsAppWorkerStatus } from "@/lib/whatsapp";
 import { cleanText, normalizePhoneE164 } from "@/lib/phone";
+import { matchCatalogProduct } from "@/lib/catalog";
 import { parseMessageTemplates } from "@/lib/notifier";
 import { monthKey } from "@/lib/usage";
 import { db, requireSellerId } from "./client";
@@ -355,6 +356,33 @@ export async function confirmCapture(
   if (!capture) throw new Error("capture_not_found");
   if (capture.status !== "pending") throw new Error("capture_not_pending");
 
+  // A missing line price (bulk confirm sends what the extractor read, and
+  // extraction has no money) is filled from the seller's catalog. If an item
+  // still has no price, refuse rather than write a zero-total order.
+  const resolvedPrices = new Map<number, number>();
+  if (input.items.some((i) => i.unit_price == null)) {
+    const { data: productRows, error: pErr } = await client
+      .from("products")
+      .select("id, name, aliases, price")
+      .eq("seller_id", sid)
+      .eq("active", true);
+    if (pErr) throw new Error(`catalog lookup failed: ${pErr.message}`);
+    const catalog = (productRows ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      aliases: (p.aliases ?? []) as string[],
+      price: Number(p.price),
+    }));
+    const unpriced: string[] = [];
+    input.items.forEach((item, index) => {
+      if (item.unit_price != null) return;
+      const match = matchCatalogProduct(item.name, catalog);
+      if (match) resolvedPrices.set(index, match.product.price);
+      else unpriced.push(item.name);
+    });
+    if (unpriced.length > 0) throw new Error("unpriced_items");
+  }
+
   const customer = await matchOrCreateCustomer(sid, {
     name: input.customer_name,
     phoneE164,
@@ -388,13 +416,13 @@ export async function confirmCapture(
 
     if (input.items.length > 0) {
       const { error: iErr } = await client.from("order_items").insert(
-        input.items.map((i) => ({
+        input.items.map((i, index) => ({
           order_id: order.id,
           seller_id: sid,
           name: cleanText(i.name) ?? i.name,
           quantity: i.quantity,
           variant: cleanText(i.variant),
-          unit_price: i.unit_price,
+          unit_price: i.unit_price ?? resolvedPrices.get(index) ?? 0,
         })),
       );
       if (iErr) throw new Error(`order_items create failed: ${iErr.message}`);

@@ -351,6 +351,10 @@ const ar = {
     bulkDiscardDone: "تم تجاهل المسودات المحددة",
     undo: "تراجع",
     needsReply: "بانتظار الرد",
+    needsReview: "يحتاج مراجعة",
+    bulkNeedsReview:
+      "بعض المسودات تحتاج مراجعة قبل التأكيد (حقول غير مؤكدة) — افتحها من القائمة.",
+    unpricedItems: "بعض المنتجات ليس لها سعر في الكتالوج — راجع المسودة وأضف السعر.",
     title: "مسودات بانتظار التأكيد",
     empty: "لا توجد مسودات الآن. كل الطلبات المُلتقطة تم تأكيدها.",
     captureNew: "التقاط طلب جديد",
@@ -942,6 +946,10 @@ const en: Dictionary = {
     bulkDiscardDone: "Selected drafts discarded",
     undo: "Undo",
     needsReply: "Awaiting reply",
+    needsReview: "Needs review",
+    bulkNeedsReview:
+      "Some drafts need review before confirming (uncertain fields) — open them from the list.",
+    unpricedItems: "Some items have no catalog price — review the draft and add prices.",
     title: "Drafts awaiting confirmation",
     empty: "No drafts right now. Every captured order has been confirmed.",
     captureNew: "Capture a new order",
