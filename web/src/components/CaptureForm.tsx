@@ -705,7 +705,7 @@ function pick(kind: "image" | "audio", file: File | null) {
           top, attach/mode tools and the round send button in the toolbar. */}
       <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 shrink-0 lg:bottom-6">
         <div
-          className={`rounded-[26px] border bg-card p-2 shadow-lift transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/60 motion-reduce:transition-none sm:p-2.5 ${
+          className={`rounded-[26px] border bg-card p-2 shadow-lift transition-[border-color,box-shadow] duration-150 focus-within:border-accent motion-reduce:transition-none sm:p-2.5 ${
             dragOver ? "border-accent bg-accent-soft/40" : "border-border"
           }`}
         >
@@ -734,7 +734,7 @@ function pick(kind: "image" | "audio", file: File | null) {
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `capture-hint ${errorId}` : "capture-hint"}
                 placeholder={c.placeholder}
-                className="block max-h-44 min-h-16 w-full resize-none overflow-y-hidden border-0 bg-transparent p-2 text-base placeholder:text-muted-foreground focus-visible:outline-none! sm:min-h-20 sm:text-lg"
+                className="block max-h-44 min-h-16 w-full resize-none overflow-y-hidden border-0 bg-transparent p-2 text-base placeholder:text-muted-foreground sm:min-h-20 sm:text-lg"
               />
             </>
           )}

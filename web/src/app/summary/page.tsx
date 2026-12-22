@@ -311,7 +311,7 @@ async function SummarySkeleton() {
       </p>
       <div aria-hidden="true" className="flex flex-col gap-6 motion-reduce:animate-none">
         <div className="h-10 w-48 animate-pulse rounded-xl bg-muted" />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
           <div className="h-32 animate-pulse rounded-2xl bg-muted" />
           <div className="h-32 animate-pulse rounded-2xl bg-muted" />
         </div>

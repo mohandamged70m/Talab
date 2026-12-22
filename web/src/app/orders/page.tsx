@@ -320,6 +320,7 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
             notes: t.orderDetail.notes,
             payment: t.orderDetail.payment,
             address: t.orderDetail.address,
+            phone: t.orderDetail.phone,
             undoneMove: o.undoneMove,
             undoMoveLabel: t.transition.undoMove,
             savedFilters: o.savedFilters,

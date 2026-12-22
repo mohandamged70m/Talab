@@ -95,6 +95,7 @@ export interface OrdersBoardLabels {
   notes: string;
   payment: string;
   address: string;
+  phone: string;
   undoneMove: string;
   undoMoveLabel: string;
   savedFilters: string;
@@ -654,7 +655,7 @@ function OrderCardBody({
             onClick={() => onOpen?.(order.id)}
             {...dragHandleProps}
             className={cn(
-              "min-h-6 min-w-0 cursor-grab text-start font-bold leading-6 hover:underline hover:underline-offset-4 active:cursor-grabbing",
+              "flex min-h-11 min-w-0 cursor-grab items-center text-start font-bold leading-6 hover:underline hover:underline-offset-4 active:cursor-grabbing",
               overlay && "cursor-grabbing",
             )}
             aria-label={`${labels.orderDetails}: ${name} — ${statusLabels[order.status]}`}
@@ -861,7 +862,7 @@ function OrdersTable({
                       href={waLink}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label={labels.whatsappConfirm}
+                      aria-label={`${labels.whatsappConfirm} (${labels.opensInNewTab})`}
                       className="grid size-11 place-items-center rounded-full bg-success text-success-foreground hover:bg-success-hover"
                     >
                       <CheckCheck className="size-4.5" aria-hidden="true" />
@@ -922,7 +923,7 @@ function OrderDrawerContent({
         <section className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {customer?.phone_e164 && (
             <p className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="text-sm font-semibold text-muted-foreground">{labels.payment}</span>
+              <span className="text-sm font-semibold text-muted-foreground">{labels.phone}</span>
               <span dir="ltr" className="tabular-nums">{customer.phone_e164}</span>
             </p>
           )}

@@ -109,19 +109,19 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/products"
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:border-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:border-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
               {t.nav.products}
             </Link>
             <Link
               href="/settings"
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:border-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:border-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
               {t.nav.settings}
             </Link>
             <Link
               href="/whatsapp"
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-150 hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-150 hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
                 whatsappConnected
                   ? "border-success/30 bg-success/10 text-success"
                   : "border-border bg-card text-muted-foreground"
