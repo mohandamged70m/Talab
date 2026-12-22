@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatDateTime } from "@/lib/dates";
 import { formatCount } from "@/lib/format";
 import type { Locale } from "@/lib/i18n";
+import { notifyDraftsChanged } from "./use-pending-drafts";
 
 export interface DraftQueueItem {
   id: string;
@@ -157,6 +158,7 @@ export default function DraftQueue({
     setBusy(false);
     setSelected(new Set());
     router.refresh();
+    notifyDraftsChanged();
     if (unpriced) toast.error(labels.unpricedItems);
     else if (blocked > 0) toast.warning(labels.bulkNeedsReview);
     else if (failed > 0) toast.warning(labels.bulkPartial);
@@ -182,6 +184,7 @@ export default function DraftQueue({
     setBusy(false);
     setSelected(new Set());
     router.refresh();
+    notifyDraftsChanged();
     if (failed > 0) toast.warning(labels.bulkPartial);
     else {
       toast.success(labels.bulkDiscardDone, {

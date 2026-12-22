@@ -7,6 +7,7 @@ import { ChevronsLeft, House, Package, Settings } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/preferences";
 import { buttonCls } from "./ui/button";
+import { usePendingDraftsCount } from "./use-pending-drafts";
 import {
   CaptureIcon,
   CustomersIcon,
@@ -105,6 +106,7 @@ function SidebarLinks({
 }) {
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname?.startsWith(`${href}/`);
+  const pendingDrafts = usePendingDraftsCount(pathname);
 
   const sections = [
     { href: "/", label: shell.home, Icon: House },
@@ -158,6 +160,14 @@ function SidebarLinks({
               <span data-sidebar-hide className="truncate">
                 {label}
               </span>
+              {href === "/inbox" && pendingDrafts > 0 && (
+                <span
+                  data-sidebar-hide
+                  className="ms-auto rounded-full bg-warn px-2 py-0.5 text-xs font-bold tabular-nums text-background"
+                >
+                  {pendingDrafts > 99 ? "99+" : pendingDrafts}
+                </span>
+              )}
             </Link>
           );
         })}

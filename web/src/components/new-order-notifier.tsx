@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { notifyDraftsChanged } from "./use-pending-drafts";
 
 /**
  * Polls the newest pending draft and announces one that appeared while the
@@ -93,6 +94,7 @@ export function NewOrderNotifier({
         if (!previous) return;
 
         chime();
+        notifyDraftsChanged();
         const description = latest.customerName
           ? `${labels.from} ${latest.customerName}`
           : undefined;

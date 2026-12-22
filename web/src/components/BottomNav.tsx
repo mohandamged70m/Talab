@@ -12,6 +12,7 @@ import {
   SummaryIcon,
 } from "./icons";
 import { buttonCls } from "./ui/button";
+import { usePendingDraftsCount } from "./use-pending-drafts";
 
 type BottomNavLabels = Dictionary["bottomNav"];
 
@@ -78,6 +79,7 @@ function DockLinks({
     pathname?.startsWith("/capture/") ||
     pathname === "/share-target" ||
     Boolean(pathname?.startsWith("/inbox/") && pathname.endsWith("/review"));
+  const pendingDrafts = usePendingDraftsCount(pathname);
   return (
     <>
       {!capturing && (
@@ -102,11 +104,12 @@ function DockLinks({
         <div className="mx-auto grid max-w-md grid-cols-4 gap-1 rounded-full border border-border bg-card p-1.5 shadow-lift">
           {TABSFor(t).map(({ href, label, Icon }) => {
             const active = pathname === href || pathname?.startsWith(`${href}/`);
+            const badge = href === "/inbox" ? pendingDrafts : 0;
             return (
               <Link
                 key={href}
                 href={href}
-                aria-label={label}
+                aria-label={badge > 0 ? `${label} (${badge})` : label}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[10px] font-semibold transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:active:scale-100 min-[400px]:text-[11px] ${
                   active
@@ -114,7 +117,17 @@ function DockLinks({
                     : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                 }`}
               >
-                <Icon className="size-5 shrink-0" />
+                <span className="relative">
+                  <Icon className="size-5 shrink-0" />
+                  {badge > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 -end-3 grid min-w-4 place-items-center rounded-full bg-warn px-1 text-[10px] font-bold leading-4 tabular-nums text-background"
+                    >
+                      {badge > 99 ? "99+" : badge}
+                    </span>
+                  )}
+                </span>
                 <span className="max-w-full truncate leading-none max-[359px]:hidden">{label}</span>
               </Link>
             );
