@@ -4,7 +4,7 @@ import type { OrderStatus } from "@/lib/data/schemas";
  * Order-status pill: one dedicated token set per status (see globals.css)
  * so pills, Kanban rails, tables and timelines all speak the same colour.
  */
-const STATUS_CLS: Record<OrderStatus, string> = {
+export const statusPillCls: Record<OrderStatus, string> = {
   new: "border-status-new-border bg-status-new-soft text-status-new",
   preparing: "border-status-preparing-border bg-status-preparing-soft text-status-preparing",
   shipped: "border-status-shipped-border bg-status-shipped-soft text-status-shipped",
@@ -21,7 +21,7 @@ export default function StatusPill({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold leading-5 ${STATUS_CLS[status]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold leading-5 ${statusPillCls[status]}`}
     >
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
       {label}

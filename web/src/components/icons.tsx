@@ -153,6 +153,35 @@ export function MissingIcon({ className }: IconProps) {
   );
 }
 
+export function ClockIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Base>
+  );
+}
+
+export function TruckIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <path d="M3 6.5h10v10H3z" />
+      <path d="M13 10h4l3 3.5v3h-7" />
+      <circle cx="7" cy="18.5" r="1.75" />
+      <circle cx="17" cy="18.5" r="1.75" />
+    </Base>
+  );
+}
+
+export function WalletIcon({ className }: IconProps) {
+  return (
+    <Base className={className}>
+      <rect x="3" y="6" width="18" height="13" rx="2.5" />
+      <path d="M3 9.5h18M16 14.5h2" />
+    </Base>
+  );
+}
+
 /** WhatsApp channel: speech bubble carrying a phone handset. */
 export function WhatsAppIcon({ className }: IconProps) {
   return (

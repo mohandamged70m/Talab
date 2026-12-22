@@ -165,9 +165,13 @@ export interface DashboardAttentionItem {
 }
 
 export interface DashboardData {
-  newToday: number;
   awaitingConfirmation: number;
-  outForDelivery: number;
+  /** Open orders by current status: the day's pipeline at a glance. */
+  pipeline: { new: number; preparing: number; shipped: number };
+  /** Orders untouched in the same status for more than 24 hours. */
+  stuckCount: number;
+  /** Non-cancelled orders still unpaid (COD and other methods). */
+  unpaidCount: number;
   collectedToday: number;
   codOutstanding: number;
   codCount: number;

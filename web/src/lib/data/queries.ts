@@ -791,20 +791,35 @@ export async function getDashboard(
   const twoHoursAgoIso = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString();
   const dayAgoIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
 
-  const [newTodayRes, awaitingConfirmation, outRes, trendRes, topRes, pendingRes, stuckRes, unpaidRes, paidRes, codRes] =
-    await Promise.all([
-      client
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("seller_id", sid)
-        .eq("status", "new")
-        .gte("created_at", dayStartIso),
+  const [
+    awaitingConfirmation,
+    shippedRes,
+    newOpenRes,
+    preparingRes,
+    trendRes,
+    topRes,
+    pendingRes,
+    stuckRes,
+    unpaidRes,
+    paidRes,
+    codRes,
+  ] = await Promise.all([
       countPendingCaptures(sid),
       client
         .from("orders")
         .select("id", { count: "exact", head: true })
         .eq("seller_id", sid)
         .eq("status", "shipped"),
+      client
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("seller_id", sid)
+        .eq("status", "new"),
+      client
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("seller_id", sid)
+        .eq("status", "preparing"),
       client
         .from("daily_order_stats")
         .select("cairo_date, orders_count")
@@ -829,7 +844,7 @@ export async function getDashboard(
         .limit(50),
       client
         .from("orders")
-        .select("id, status, updated_at, customer:customers(id, name)")
+        .select("id, status, updated_at, customer:customers(id, name)", { count: "exact" })
         .eq("seller_id", sid)
         .in("status", ["new", "preparing", "shipped"])
         .lt("updated_at", dayAgoIso)
@@ -837,7 +852,7 @@ export async function getDashboard(
         .limit(10),
       client
         .from("orders")
-        .select("id, status, created_at, customer:customers(id, name)")
+        .select("id, status, created_at, customer:customers(id, name)", { count: "exact" })
         .eq("seller_id", sid)
         .eq("payment_status", "unpaid")
         .neq("status", "cancelled")
@@ -861,10 +876,14 @@ export async function getDashboard(
         .limit(500),
     ]);
 
-  if (newTodayRes.error) throw new Error(`dashboard new today failed: ${newTodayRes.error.message}`);
-  if (outRes.error) throw new Error(`dashboard out for delivery failed: ${outRes.error.message}`);
-  const newTodayCount = newTodayRes.count ?? 0;
-  const outForDelivery = outRes.count ?? 0;
+  if (shippedRes.error) throw new Error(`dashboard shipped failed: ${shippedRes.error.message}`);
+  if (newOpenRes.error) throw new Error(`dashboard new open failed: ${newOpenRes.error.message}`);
+  if (preparingRes.error) throw new Error(`dashboard preparing failed: ${preparingRes.error.message}`);
+  const pipeline = {
+    new: newOpenRes.count ?? 0,
+    preparing: preparingRes.count ?? 0,
+    shipped: shippedRes.count ?? 0,
+  };
 
   for (const [name, res] of [
     ["trend", trendRes],
@@ -950,9 +969,10 @@ export async function getDashboard(
   }
 
   return {
-    newToday: newTodayCount ?? 0,
     awaitingConfirmation,
-    outForDelivery,
+    pipeline,
+    stuckCount: stuckRes.count ?? 0,
+    unpaidCount: unpaidRes.count ?? 0,
     collectedToday: [...paidTotals.values()].reduce((sum, t) => sum + Number(t?.total ?? 0), 0),
     codOutstanding: codRowsSum(codTotals),
     codCount: (codRes.data ?? []).length,
