@@ -108,7 +108,7 @@ function DockLinks({
                 href={href}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:active:scale-100 min-[400px]:text-[11px] ${
+                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-[10px] font-semibold transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:active:scale-100 min-[400px]:text-[11px] ${
                   active
                     ? "bg-accent text-accent-foreground shadow-lift"
                     : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"

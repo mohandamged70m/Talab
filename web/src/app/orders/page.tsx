@@ -139,7 +139,7 @@ async function OrdersPageInner({ searchParams }: { searchParams: Promise<OrdersS
 
       {/* Sticky filter bar: status chips first (the common move), then the
           search form. Kept within the page margins so it reads as one band. */}
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex flex-col gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:top-[var(--topbar-height)]">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 flex flex-col gap-3 border-b border-border bg-background/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:top-[var(--topbar-height)]">
         <nav aria-label={o.statusFilterAria} className="flex flex-wrap gap-1.5">
           <Link
             href={chipHref()}

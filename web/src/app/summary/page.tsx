@@ -96,7 +96,7 @@ async function SummaryPageInner() {
         <Link
           href={todayOrdersHref}
           aria-label={t.viewTodayOrdersAria}
-          className="block rounded-2xl border border-border bg-card p-5 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+          className="block rounded-2xl border border-border bg-card p-5 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
         >
           <p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
             <OrdersIcon className="size-4 text-accent" />
@@ -107,7 +107,7 @@ async function SummaryPageInner() {
         <Link
           href={todayOrdersHref}
           aria-label={t.viewTodayOrdersAria}
-          className="block rounded-2xl border border-border bg-card p-5 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+          className="block rounded-2xl border border-border bg-card p-5 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
         >
           <p className="text-sm font-semibold text-muted-foreground">{t.revenueToday}</p>
           <p className="mt-2 text-[26px] font-bold tabular-nums text-accent min-[420px]:text-4xl">{currencyFmt.format(s.revenueToday)}</p>
@@ -117,7 +117,7 @@ async function SummaryPageInner() {
         </Link>
         <Link
           href="/orders?payment=paid"
-          className="block rounded-2xl border border-border bg-card p-5 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+          className="block rounded-2xl border border-border bg-card p-5 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
         >
           <p className="text-sm font-semibold text-muted-foreground">{t.collectedToday}</p>
           <p className="mt-2 text-[26px] font-bold tabular-nums text-success min-[420px]:text-4xl">
@@ -126,7 +126,7 @@ async function SummaryPageInner() {
         </Link>
         <Link
           href="/orders?payment=cod_due"
-          className="block rounded-2xl border border-border bg-card p-5 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+          className="block rounded-2xl border border-border bg-card p-5 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
         >
           <p className="text-sm font-semibold text-muted-foreground">{t.codOutstanding}</p>
           <p className="mt-2 text-[26px] font-bold tabular-nums text-warn min-[420px]:text-4xl">
@@ -205,7 +205,7 @@ async function SummaryPageInner() {
               <li key={r.id}>
                 <Link
                   href={`/orders/${r.id}`}
-                  className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+                  className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
                 >
                   <span className="min-w-0 flex-1 truncate font-semibold" title={r.customerName ?? undefined}>
                     {r.customerName ?? tAll.unnamed}
@@ -275,7 +275,7 @@ async function SummaryPageInner() {
                 <li key={c.id}>
                   <Link
                     href={`/customers/${c.id}`}
-                    className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+                    className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
                   >
                     <span
                       aria-hidden="true"

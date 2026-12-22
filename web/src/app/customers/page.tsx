@@ -90,7 +90,7 @@ async function CustomersPageInner({
                 <Link
                   href={`/customers/${cust.id}`}
                   aria-label={`${t.customers.customerAria} ${displayName}`}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
                 >
                   <span
                     aria-hidden="true"

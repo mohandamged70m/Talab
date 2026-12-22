@@ -210,7 +210,7 @@ export default function DraftQueue({
         return (
           <article
             key={d.id}
-            className="flex gap-3 rounded-2xl border border-border bg-card p-4 transition-all duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
+            className="flex gap-3 rounded-2xl border border-border bg-card p-4 transition duration-150 hover:border-accent hover:shadow-lift motion-reduce:transition-none"
           >
             <Checkbox
               checked={selected.has(d.id)}

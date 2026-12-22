@@ -76,6 +76,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Root layout reads the locale cookie to render <html lang/dir> correctly
 // on first paint, which cannot be prerendered into a static shell.
+// Re-evaluated 2026-12: with cacheComponents, uncached layout data can stream
+// behind its own Suspense boundary, but lang/dir live on <html> itself and
+// cannot sit inside one, so this stays false until locale moves out of the
+// layout's render path.
 export const instant = false;
 
 export const viewport: Viewport = {

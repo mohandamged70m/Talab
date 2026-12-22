@@ -146,7 +146,7 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
             <li key={label}>
               <Link
                 href={href}
-                className="flex min-h-24 flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4 transition-all duration-150 hover:border-accent hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                className="flex min-h-24 flex-col justify-between gap-2 rounded-2xl border border-border bg-card p-4 transition duration-150 hover:border-accent hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
               >
                 <span className="text-sm font-semibold text-muted-foreground">{label}</span>
                 <span className="text-2xl font-bold tabular-nums text-accent">{value}</span>
@@ -202,7 +202,7 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
                   <li key={`${item.kind}-${item.orderId ?? item.captureId ?? i}`}>
                     <Link
                       href={item.href}
-                      className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-all duration-150 hover:border-accent hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                      className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition duration-150 hover:border-accent hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">

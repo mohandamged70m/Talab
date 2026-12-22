@@ -70,7 +70,7 @@ const zoneCls =
 
 /** ChatGPT-style round send button in the composer toolbar. */
 const sendBtnCls =
-  "grid size-11 shrink-0 place-items-center rounded-full transition-all duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed";
+  "grid size-11 shrink-0 place-items-center rounded-full transition duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed";
 
 /**
  * Recording clock in its own component so the 500ms tick re-renders
@@ -160,10 +160,17 @@ export default function CaptureForm({
 
   // Grow the textarea with the pasted chat (up to the CSS max-height,
   // then it scrolls). Measures wrapped lines too, unlike a line counter.
+  // Typing inside the current height is the common case: skip the
+  // write-measure-write cycle unless the content no longer fits (grow)
+  // or the text got shorter (shrink).
+  const lastTextLen = useRef(0);
   useEffect(() => {
     if (mode !== "text") return;
     const el = textRef.current;
     if (!el) return;
+    const shrank = text.length < lastTextLen.current;
+    lastTextLen.current = text.length;
+    if (!shrank && el.scrollHeight <= el.clientHeight) return;
     el.style.height = "auto";
     const next = Math.min(el.scrollHeight, TEXTAREA_MAX_PX);
     el.style.height = `${next}px`;
@@ -529,7 +536,7 @@ function pick(kind: "image" | "audio", file: File | null) {
   );
 
   const suggestionCls =
-    "inline-flex min-h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2 text-start text-sm font-semibold leading-snug text-muted-foreground transition-all duration-150 hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 sm:min-h-14 sm:gap-2.5 sm:px-4 sm:text-base motion-reduce:transition-none motion-reduce:active:scale-100";
+    "inline-flex min-h-11 items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2 text-start text-sm font-semibold leading-snug text-muted-foreground transition duration-150 hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 sm:min-h-14 sm:gap-2.5 sm:px-4 sm:text-base motion-reduce:transition-none motion-reduce:active:scale-100";
 
   function trySample() {
     if (recording) stopRecording();
