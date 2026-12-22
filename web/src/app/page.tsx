@@ -6,19 +6,9 @@ import { getDailySummary, getDashboard, getWhatsAppConnection } from "@/lib/data
 import { whatsappConnectionState } from "@/lib/whatsapp";
 import { getDictionary, getLocale } from "@/lib/i18n";
 import { CheckIcon, MissingIcon } from "@/components/icons";
+import { LogoMark, Wordmark } from "@/components/logo";
 import { DashboardView } from "@/components/dashboard-view";
 import { primaryCtaCls as primaryCta, secondaryCtaCls as secondaryCta } from "@/components/ui/button";
-
-function LogoMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="grid size-16 place-items-center rounded-2xl bg-accent text-accent-foreground"
-    >
-      <CheckIcon className="size-9" />
-    </span>
-  );
-}
 
 export default async function Home() {
   const locale = await getLocale();
@@ -67,7 +57,7 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   if (needsSetup) {
     return (
       <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-6 p-8 text-center lg:min-h-[calc(100dvh-var(--topbar-height))]">
-        <LogoMark />
+        <LogoMark className="size-16" />
         <div>
           <h1 className="text-4xl font-bold">{t.brand}</h1>
           <p className="mt-3 max-w-md text-lg leading-8 text-muted-foreground">{t.home.tagline}</p>
@@ -105,10 +95,10 @@ async function HomeInner({ locale }: { locale: Awaited<ReturnType<typeof getLoca
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-2xl flex-col items-center justify-center gap-8 p-8 text-center lg:min-h-[calc(100dvh-var(--topbar-height))]">
       <div className="flex flex-col items-center gap-5">
-        <LogoMark />
+        <Wordmark className="h-20 w-auto text-foreground sm:h-24" />
         <div>
-          <h1 className="text-4xl font-bold sm:text-5xl">{t.brand}</h1>
-          <p className="mt-4 max-w-md text-lg leading-8 text-muted-foreground">{t.home.tagline}</p>
+          <h1 className="sr-only">{t.brand}</h1>
+          <p className="max-w-md text-lg leading-8 text-muted-foreground">{t.home.tagline}</p>
         </div>
       </div>
 

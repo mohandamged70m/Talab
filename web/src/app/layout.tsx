@@ -11,7 +11,7 @@ import ThemeToggle from "@/components/theme-toggle";
 import AppProviders from "@/components/providers";
 import AppErrorBoundary from "@/components/error-boundary";
 import { CommandPaletteTrigger } from "@/components/command-palette";
-import { CheckIcon } from "@/components/icons";
+import { LogoMark } from "@/components/logo";
 import { BRAND_DARK_BACKGROUND, BRAND_TEAL } from "@/lib/brand";
 import { dirOf, getDictionary, getLocale } from "@/lib/i18n";
 import { PREPAINT_PREFERENCES_SCRIPT } from "@/lib/preferences";
@@ -103,12 +103,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className="flex min-h-11 items-center gap-2 rounded-full py-1 pe-2 ps-1 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={t.nav.homeAria}
     >
-      <span
-        aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground shadow-sm"
-      >
-        <CheckIcon className="size-5" />
-      </span>
+      <LogoMark className="size-9 shrink-0 shadow-sm" />
       <span data-sidebar-hide className="flex items-baseline gap-1.5">
         <span lang="ar" translate="no" className="text-xl font-bold leading-none">
           طلب

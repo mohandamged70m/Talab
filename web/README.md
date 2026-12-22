@@ -12,7 +12,7 @@ npm run dev                  # http://localhost:3000
 npm run build                # production build (works keyless as a dev shell)
 npm test                     # vitest unit tests (phone, extractor core, Cairo day…)
 TALAB_LIVE=1 npm test -- live  # live E2E vs real Supabase+Gemini (creates+deletes 1 Business)
-npm run icons                # regenerate PWA PNG icons from public/icon.svg
+npm run icons                # regenerate PWA PNG icons + favicon.ico from public/icon.svg
 ```
 
 Without keys the app still runs: auth pages explain Clerk isn't configured and
