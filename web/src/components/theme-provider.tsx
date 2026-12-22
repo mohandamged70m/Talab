@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { BRAND_DARK_BACKGROUND, BRAND_TEAL } from "@/lib/brand";
+import { BRAND_DARK_BACKGROUND, BRAND_ORANGE } from "@/lib/brand";
 import { isThemePreference, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/preferences";
 
 interface ThemeContextValue {
@@ -36,7 +36,7 @@ function applyTheme(theme: ThemePreference, persist: boolean) {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const dark = theme === "dark" || (theme === "system" && prefersDark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? BRAND_DARK_BACKGROUND : BRAND_TEAL);
+  if (meta) meta.setAttribute("content", dark ? BRAND_DARK_BACKGROUND : BRAND_ORANGE);
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

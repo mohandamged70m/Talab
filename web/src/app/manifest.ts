@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { BRAND_BACKGROUND, BRAND_TEAL } from "@/lib/brand";
+import { BRAND_BACKGROUND, BRAND_ORANGE } from "@/lib/brand";
 
 // PWA manifest (ticket 01 shell; share_target added in ticket 07 —
 // GET text/title/url params land on /share-target, Android-first).
@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     orientation: "portrait",
     background_color: BRAND_BACKGROUND,
-    theme_color: BRAND_TEAL,
+    theme_color: BRAND_ORANGE,
     lang: "ar",
     dir: "rtl",
     share_target: {

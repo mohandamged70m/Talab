@@ -12,7 +12,7 @@ import AppProviders from "@/components/providers";
 import AppErrorBoundary from "@/components/error-boundary";
 import { CommandPaletteTrigger } from "@/components/command-palette";
 import { LogoMark } from "@/components/logo";
-import { BRAND_DARK_BACKGROUND, BRAND_TEAL } from "@/lib/brand";
+import { BRAND_DARK_BACKGROUND, BRAND_ORANGE } from "@/lib/brand";
 import { dirOf, getDictionary, getLocale } from "@/lib/i18n";
 import { PREPAINT_PREFERENCES_SCRIPT } from "@/lib/preferences";
 import "./globals.css";
@@ -84,7 +84,7 @@ export const instant = false;
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: BRAND_TEAL },
+    { media: "(prefers-color-scheme: light)", color: BRAND_ORANGE },
     { media: "(prefers-color-scheme: dark)", color: BRAND_DARK_BACKGROUND },
   ],
   colorScheme: "light dark",
